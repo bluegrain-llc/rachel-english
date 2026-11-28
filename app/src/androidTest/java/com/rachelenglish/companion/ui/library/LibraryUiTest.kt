@@ -19,6 +19,18 @@ class LibraryUiTest {
     private val course = Course(1, "vowels", "Vowel course", collections = listOf("All Courses"), chapters = listOf(Chapter(101, "Part 1", 0)), lessons = listOf(first, second))
     private val state = AppState(library = Library("synthetic-account", "Student", listOf(course)), signedIn = true, initialised = true)
 
+    @Test fun libraryHasNoManualRefreshAction() {
+        compose.setContent { AcademyTheme { LibraryScreen(state, "My Dashboard", {}, {}) } }
+        compose.onNodeWithText("Refresh library").assertDoesNotExist()
+        compose.onNodeWithText(course.title).assertIsDisplayed()
+    }
+
+    @Test fun emptyLibraryExplainsAutomaticUpdates() {
+        compose.setContent { AcademyTheme { LibraryScreen(state.copy(library = Library()), "My Dashboard", {}, {}) } }
+        compose.onNodeWithText("Refresh library").assertDoesNotExist()
+        compose.onNodeWithText("Your courses update automatically when you are online. Saved courses remain available offline.").assertIsDisplayed()
+    }
+
     @Test fun studyingCourseHasNoDownloadControls() {
         compose.setContent { AcademyTheme { CourseScreen(state, course, {}) } }
         compose.onNodeWithText("Download materials").assertDoesNotExist()
@@ -31,7 +43,7 @@ class LibraryUiTest {
         var videos: Boolean? = null
         var managed = false
         compose.setContent {
-            AcademyTheme { AccountScreen(state, {}, {}, {}, {}, {}, onDownloads = { managed = true },
+            AcademyTheme { AccountScreen(state, {}, {}, {}, {}, onDownloads = { managed = true },
                 onAutomaticDownloads = { automatic = it }, onDownloadVideos = { videos = it }) }
         }
         compose.onNodeWithContentDescription("Save courses automatically").performScrollTo().performClick()
@@ -69,7 +81,7 @@ class LibraryUiTest {
         var selectedCourse: Long? = null
         compose.setContent {
             AcademyTheme {
-                LibraryScreen(state.copy(library = state.library.copy(courses = listOf(course, rhythm))), "All Courses", { selectedCourse = it.id }, {}, {})
+                LibraryScreen(state.copy(library = state.library.copy(courses = listOf(course, rhythm))), "All Courses", { selectedCourse = it.id }, {})
             }
         }
         compose.onNodeWithText("Search courses").performTextInput("rhythm")
@@ -142,7 +154,7 @@ class LibraryUiTest {
         val gib = 1024L * 1024 * 1024
         val local = LocalState(assets = mapOf("audio" to LocalAsset("audio", "https://example.test/audio.mp3", "/synthetic/audio", 2 * gib)), storageLimitBytes = 5 * gib)
         compose.setContent {
-            AcademyTheme { AccountScreen(state.copy(local = local), {}, { limit = it }, {}, {}, {}) }
+            AcademyTheme { AccountScreen(state.copy(local = local), {}, { limit = it }, {}, {}) }
         }
         compose.onNode(hasText("Download storage limit:", substring = true)).performScrollTo().performClick()
         compose.onNodeWithText("Limit in whole GiB").performTextClearance()

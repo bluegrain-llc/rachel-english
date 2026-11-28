@@ -240,10 +240,10 @@ private fun AcademyApp(graph: AcademyApplication) {
                                     onDownloadVideos = { value -> runAction { repository.updateLocal { it.copy(downloadVideos = value) } } },
                                     onWifiOnly = { value -> runAction { repository.updateLocal { it.copy(wifiOnly = value) }; graph.courseDownloads.refreshConstraints() } },
                                     onStorageLimit = { value -> runAction { repository.updateLocal { it.copy(storageLimitBytes = value) } } },
-                                    onRefresh = { refresh() }, onSignIn = ::signIn,
+                                    onSignIn = ::signIn,
                                     onSignOut = ::signOut, onWebsite = { openWebsite(it) }, onDownloads = { navigate("offline") })
                                 else -> LibraryScreen(state, if (route == "dashboard") "My Dashboard" else route,
-                                    onCourse = { navigate("course:${it.id}") }, onLesson = ::openLesson, onRefresh = { refresh() })
+                                    onCourse = { navigate("course:${it.id}") }, onLesson = ::openLesson)
                             }
                             }
                         }

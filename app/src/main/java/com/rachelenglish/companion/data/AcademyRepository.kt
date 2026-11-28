@@ -16,6 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.rachelenglish.companion.data.source.AcademySource
 import com.rachelenglish.companion.domain.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,9 +89,9 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
         mutableState.value = AppState(library, contents, local, signedIn = accountId.isNotBlank(), initialised = true)
     }
 
-    suspend fun refresh() {
+    suspend fun refresh(quiet: Boolean = false) {
         val generation = mutex.withLock {
-            mutableState.value = mutableState.value.copy(loading = true, error = null)
+            mutableState.value = mutableState.value.copy(loading = !quiet || mutableState.value.library.courses.isEmpty(), error = if (quiet) mutableState.value.error else null)
             ++refreshGeneration
         }
         try {
@@ -106,18 +107,23 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
                 mutableState.value = AppState(library, contents, local, signedIn = true, initialised = true)
             }
         } catch (e: CancellationException) {
+            withContext(NonCancellable) {
+                mutex.withLock {
+                    if (generation == refreshGeneration) mutableState.value = mutableState.value.copy(loading = false)
+                }
+            }
             throw e
         } catch (e: Exception) {
             mutex.withLock {
                 if (generation != refreshGeneration) throw CancellationException("The account changed during refresh.")
-                mutableState.value = mutableState.value.copy(loading = false, error = e.message ?: "Could not refresh courses. Try again.")
+                mutableState.value = mutableState.value.copy(loading = false, error = if (quiet) mutableState.value.error else e.message ?: "Could not refresh courses. Try again.")
             }
             throw e
         }
     }
 
     suspend fun contentFor(lessonId: Long, force: Boolean = false): LessonContent = contentMutex.withLock {
-        val lesson = state.value.lesson(lessonId) ?: error("Lesson is no longer in your library. Refresh your courses.")
+        val lesson = state.value.lesson(lessonId) ?: error("Lesson is no longer in your library. Your course list updates automatically when online.")
         val cached = state.value.contents[lessonId]
         val legacyVideo = lesson.type == LessonType.VIDEO && cached != null && !cached.downloadableVideo && cached.videoUrl?.contains("/api/course_player/") == true
         val legacyAudio = lesson.type == LessonType.AUDIO && cached?.audioDownloadable == false

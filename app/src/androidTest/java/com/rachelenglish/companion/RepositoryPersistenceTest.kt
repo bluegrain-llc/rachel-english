@@ -8,6 +8,7 @@ import com.rachelenglish.companion.domain.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +24,53 @@ class RepositoryPersistenceTest {
         override fun hasSession() = true
         override suspend fun loadLibrary() = Library(account, "Test student", listOf(Course(1, "synthetic", "Synthetic course", chapters = listOf(Chapter(10, "Part 1", 0)), lessons = listOf(Lesson(100, 200, 1, 10, "Synthetic lesson", LessonType.TEXT, 0, "100-synthetic", "https://example.com/lesson")), remoteCompletedIds = setOf(101))), updatedAt = 1)
         override suspend fun loadContent(lesson: Lesson) = LessonContent(lesson.id, html = "<p>Synthetic fixture</p>")
+    }
+
+    @Test fun failedAutomaticRefreshKeepsSavedLibraryProgressAndExistingError() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "quiet-refresh-${UUID.randomUUID()}.db"
+        var fail = false
+        val fake = FakeSource()
+        val source = object : AcademySource by fake {
+            override suspend fun loadLibrary(): Library {
+                if (fail) error("Connection lost")
+                return fake.loadLibrary()
+            }
+        }
+        val repository = AcademyRepository(context, source, name)
+        try {
+            repository.initialise(); repository.refresh(); repository.completeLesson(100)
+            repository.showError("Existing recording error")
+            val before = repository.state.value
+            fail = true
+            assertNotNull(runCatching { repository.refresh(quiet = true) }.exceptionOrNull())
+            assertEquals(before, repository.state.value)
+            fail = false
+            repository.refresh(quiet = true)
+            assertTrue(100L in repository.state.value.local.completedIds)
+        } finally { repository.close(); context.deleteDatabase(name) }
+    }
+
+    @Test fun cancellingAutomaticRefreshClearsPendingLoading() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "cancel-refresh-${UUID.randomUUID()}.db"
+        val entered = CompletableDeferred<Unit>()
+        val source = object : AcademySource by FakeSource() {
+            override suspend fun loadLibrary(): Library {
+                entered.complete(Unit)
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        val repository = AcademyRepository(context, source, name)
+        try {
+            repository.initialise()
+            val pending = async { repository.refresh(quiet = true) }
+            entered.await()
+            assertTrue(repository.state.value.loading)
+            pending.cancelAndJoin()
+            assertFalse(repository.state.value.loading)
+            assertNull(repository.state.value.error)
+        } finally { repository.close(); context.deleteDatabase(name) }
     }
 
     @Test fun signOutInvalidatesAnInFlightRefreshAndItsPersistedAccount() = runBlocking {

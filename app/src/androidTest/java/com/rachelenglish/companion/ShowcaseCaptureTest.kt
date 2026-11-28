@@ -93,12 +93,12 @@ class ShowcaseCaptureTest {
                         Box(Modifier.fillMaxSize().padding(padding)) {
                             key(screen) {
                                 when (screen) {
-                                    "dashboard" -> LibraryScreen(state, "My Dashboard", {}, {}, {})
-                                    "courses" -> LibraryScreen(state, "All Courses", {}, {}, {})
+                                    "dashboard" -> LibraryScreen(state, "My Dashboard", {}, {})
+                                    "courses" -> LibraryScreen(state, "All Courses", {}, {})
                                     "course" -> CourseScreen(state, course, {})
                                     "quiz" -> AcademyLessonTheme { LessonScreen(state, lessons[2], quizContent, repository, playback, {}, {}) }
                                     "practice" -> AcademyLessonTheme { LessonScreen(state, lessons[1], content, repository, playback, {}, {}) }
-                                    "settings" -> AccountScreen(state, {}, {}, {}, {}, {}, onDownloads = {})
+                                    "settings" -> AccountScreen(state, {}, {}, {}, {}, onDownloads = {})
                                     else -> OfflineCoursesScreen(state, {}, {}, {})
                                 }
                             }
