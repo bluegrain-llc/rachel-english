@@ -103,3 +103,43 @@ python3 scripts/release.py publish --tag v0.2.0 --repo bluegrain-llc/rachel-engl
 
 Live-account tests remain opt-in. CI uses synthetic content and never signs in to
 an Academy account or bundles paid lesson data.
+
+## Download website
+
+After publishing the signed release, `release.yml` calls `publish-site.yml` in this
+public repository. The site builder downloads the published APK, verifies its
+SHA-256, tagged source, package/version, minimum SDK and pinned certificate using
+`apksigner`, then deploys only the static site to GitHub Pages. Website jobs receive
+no signing secrets. Only the latest stable release can be promoted, preventing a
+manual run from advertising an obsolete APK. Stable releases are serialized.
+
+The public presentation kit in `site/` is exported from the Bluegrain website
+repository. It contains reviewed HTML/CSS, a sanitized icon, optional showcase
+screenshots and a hash manifest. No private website source or credentials are
+needed during app release. Update the canonical website templates first, export
+with `tools/app_sites.py export --app rachel-english --output /tmp/new-site-kit`,
+then replace `site/` and include its diff in an app PR. PR checks validate the kit.
+
+One-time activation after merging this workflow:
+
+```sh
+gh api --method PUT repos/bluegrain-llc/rachel-english/pages -f build_type=workflow
+# Add main (branch) and v* (tag) to the github-pages environment's allowed refs.
+gh api --method POST repos/bluegrain-llc/rachel-english/environments/github-pages/deployment-branch-policies -f name=main -f type=branch
+gh api --method POST repos/bluegrain-llc/rachel-english/environments/github-pages/deployment-branch-policies -f 'name=v*' -f type=tag
+```
+
+Keep the custom hostname `rachel-english.apps.bluegrain.org`. Its DNS CNAME must
+point at `bluegrain-llc.github.io`; enable HTTPS after GitHub issues the matching
+certificate. Do not change the main Bluegrain website's Pages configuration.
+
+To deploy a website-only update or retry a failed website job, run from `main`
+with the current release tag; do not rebuild or replace the published APK:
+
+```sh
+gh workflow run publish-site.yml --repo bluegrain-llc/rachel-english --ref main -f tag=v0.2.0
+```
+
+A website failure leaves the signed GitHub release intact. Retry the website
+workflow after fixing the external failure. For a presentation regression, revert
+the kit changes through a PR and republish against the same latest release.

@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: android-stable-release
   cancel-in-progress: false
 
 jobs:
@@ -83,3 +83,14 @@ jobs:
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
+
+  website:
+    name: Update signed APK download site
+    needs: publish
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publish-site.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}

@@ -123,7 +123,7 @@ def publish(tag, repository):
     commit = run("git", "rev-parse", "HEAD", capture=True)
     if run("git", "rev-parse", f"{tag}^{{commit}}", capture=True) != commit:
         raise ValueError("Publish only the exact checked-out release tag")
-    if run("git", "status", "--porcelain", "--untracked-files=no", capture=True):
+    if run("git", "status", "--porcelain", "--untracked-files=all", capture=True):
         raise ValueError("Commit all source changes before publishing")
     remote_tag = run("git", "ls-remote", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}", capture=True)
     if commit not in [line.split()[0] for line in remote_tag.splitlines()]:

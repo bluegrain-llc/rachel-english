@@ -1,0 +1,12 @@
+{
+  "id": "rachel-english",
+  "hostname": "rachel-english.apps.bluegrain.org",
+  "repository": "bluegrain-llc/rachel-english",
+  "signingCertificateSha256": "474501886f793a41b628c48260e48a54a1509a4189a389ecf3b989d6fcc54e0c",
+  "schemaVersion": "1.0.0",
+  "files": {
+    "index.template.html": "6bfc2d7a9e12871d04cd8b8d2326a63401698655a9262c97f18786d9b252b262",
+    "style.css": "ece3e9b6bfbdb38dba6fab71ab1d5cc99cfcae3587cf2bc25abca5a46254b9bb",
+    "icon.svg": "4ca955512d48f454e28dec9aefb7a076869f694753b1f7e7b9c174bbe256543a"
+  }
+}
