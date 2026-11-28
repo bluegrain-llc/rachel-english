@@ -92,3 +92,15 @@ For manual full-suite verification:
 ```sh
 gh workflow run checks.yml --repo bluegrain-llc/rachel-english --ref main
 ```
+
+## Local validation
+
+All 29 Python tests pass, including 12 selection regression tests. Actionlint
+passes all three workflows. The aggregate gate also passed 16 local checks of
+success, skipped jobs, failures, cancellations and invalid selection outputs.
+Local debug/instrumentation builds, unit tests and lint passed with task caching;
+a clean repeat restored 52 tasks and completed in about 1s after a 37s first run.
+These local times are distinct from hosted-run measurements.
+
+A documentation-only validation PR targets the stage 3 branch before it merges
+to main, exercising the website-only route independently of the full-suite PR.
