@@ -53,3 +53,11 @@ See [the release process](RELEASE.md) for versioning, CI, signing, publication, 
 - [Executed acceptance checks](ACCEPTANCE.md)
 
 The source adapter uses observed Academy course-player interfaces, which can change. Authentication errors retain existing offline material and provide sign-in recovery. The project includes bundled open-source font licences under `app/src/main/res/raw/`.
+
+## App website
+
+The standalone download site is `rachel-english.apps.bluegrain.org`, hosted by
+GitHub Pages in this repository. Its complete editable source and screenshots
+live in `site/`; `scripts/site.py` verifies the published signed APK and renders
+the page. The app's release workflow deploys it through `publish-site.yml`.
+See [website operations](RELEASE.md#download-website) to edit, preview or publish.

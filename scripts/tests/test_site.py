@@ -64,6 +64,17 @@ class SiteTest(unittest.TestCase):
                     site.verified_snapshot('v0.2.0', self.identity)
                 fetch.assert_not_called()
 
+    def test_local_site_edits_refresh_hashes_without_another_repository(self):
+        css = self.root / 'site/style.css'
+        css.write_text(css.read_text() + '\n/* Local website edit */\n')
+        with self.assertRaisesRegex(ValueError, 'checksum'):
+            site.kit(self.root)
+        site.kit(self.root, refresh=True)
+        self.assertEqual(site.release.digest(css), site.kit(self.root)['files']['style.css'])
+        (self.root / 'site/key.p12').write_text('private')
+        with self.assertRaisesRegex(ValueError, 'asset name'):
+            site.kit(self.root, refresh=True)
+
     def test_rejects_wrong_source_and_signer(self):
         for key, value in [('sourceCommit', 'c' * 40), ('signingCertificateSha256', 'd' * 64)]:
             with self.assertRaisesRegex(ValueError, 'source, package, version, or signer'):

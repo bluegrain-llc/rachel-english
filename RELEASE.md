@@ -113,12 +113,32 @@ SHA-256, tagged source, package/version, minimum SDK and pinned certificate usin
 no signing secrets. Only the latest stable release can be promoted, preventing a
 manual run from advertising an obsolete APK. Stable releases are serialized.
 
-The public presentation kit in `site/` is exported from the Bluegrain website
-repository. It contains reviewed HTML/CSS, a sanitized icon, optional showcase
-screenshots and a hash manifest. No private website source or credentials are
-needed during app release. Update the canonical website templates first, export
-with `tools/app_sites.py export --app rachel-english --output /tmp/new-site-kit`,
-then replace `site/` and include its diff in an app PR. PR checks validate the kit.
+This repository owns the complete standalone website: `site/index.template.html`
+is the editable page source, `site/style.css` is its styling, and `site/*.png`
+contains the screenshots. `scripts/site.py` verifies releases and builds the site;
+`.github/workflows/publish-site.yml` deploys it to this repository's own Pages site.
+No other repository, template export or cross-repository token is involved.
+
+Edit the website files directly here, then refresh the asset manifest and preview:
+
+```sh
+python3 scripts/site.py refresh-assets
+python3 scripts/site.py build --tag v0.2.0
+python3 -m http.server 8090 --directory dist/site
+```
+
+The asset refresher accepts only the page, stylesheet, icon and showcase PNGs;
+unexpected files are rejected. Commit the source and manifest together. The
+builder fills release placeholders only after verifying the published signed APK.
+PR checks build a downloadable `app-download-site-preview` artifact and run
+responsive browser checks from `site-tests/` in this repository. To run them locally
+against `dist/site`, install the pinned development tools and Chromium:
+
+```sh
+npm --prefix site-tests ci --ignore-scripts
+npx --prefix site-tests playwright install chromium
+npm --prefix site-tests test
+```
 
 One-time activation after merging this workflow:
 
@@ -158,7 +178,7 @@ adb pull /sdcard/Android/data/com.rachelenglish.companion.debug/files/showcase /
 ```
 
 The PNGs show the dashboard, phrase soundboard, offline preferences and course
-removal. Review the captures, copy them to `apps/rachel-english/` in the website
-repository, then export the kit back into `site/` here. Keep the sample-data label
+removal. Review the captures, copy them directly into `site/` in this repository,
+then run `python3 scripts/site.py refresh-assets`. Keep the sample-data label
 and meaningful image descriptions on the page. Do not capture an enrolled user's
 profile or paid Academy materials for the public website.

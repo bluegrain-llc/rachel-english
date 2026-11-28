@@ -20,8 +20,10 @@ HOSTNAME = 'rachel-english.apps.bluegrain.org'
 TOKENS = {'apk_url', 'version', 'minimum_android', 'apk_size', 'notes_url', 'checksums_url', 'apk_sha256', 'signing_sha256'}
 
 
-def kit(root=ROOT):
+def kit(root=ROOT, refresh=False):
     folder = root / 'site'
+    if folder.is_symlink() or (folder / 'site.json').is_symlink():
+        raise ValueError('Site source and manifest cannot be symlinks')
     manifest = json.loads((folder / 'site.json').read_text())
     if set(manifest) != {'schemaVersion', 'id', 'hostname', 'repository', 'signingCertificateSha256', 'files'}:
         raise ValueError('Unexpected public site configuration fields')
@@ -29,7 +31,7 @@ def kit(root=ROOT):
         raise ValueError('Wrong site identity')
     if manifest['signingCertificateSha256'] != release.version(root)['signingCertificateSha256']:
         raise ValueError('Site and app signing identities disagree')
-    files = manifest['files']
+    files = ({p.name: '' for p in folder.iterdir() if p.name != 'site.json'} if refresh else manifest['files'])
     if not {'index.template.html', 'style.css', 'icon.svg'} <= files.keys() or len(files) > 12:
         raise ValueError('Missing public presentation files')
     if folder.is_symlink() or {p.name for p in folder.iterdir()} != set(files) | {'site.json'}:
@@ -38,11 +40,14 @@ def kit(root=ROOT):
         if name not in {'index.template.html', 'style.css', 'icon.svg'} and not re.fullmatch(r'showcase-[a-z-]+\.png', name):
             raise ValueError('Unexpected site asset name')
         path = folder / name
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > 5 * 1024 ** 2 or release.digest(path) != sha:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 5 * 1024 ** 2 or (not refresh and release.digest(path) != sha):
             raise ValueError('Site asset checksum/type mismatch')
     template = (folder / 'index.template.html').read_text()
     if set(re.findall(r'\{\{([a-z_0-9]+)\}\}', template)) != TOKENS:
         raise ValueError('Site release placeholders differ from the supported contract')
+    if refresh:
+        manifest['files'] = {name: release.digest(folder / name) for name in sorted(files)}
+        (folder / 'site.json').write_text(json.dumps(manifest, indent=2) + '\n')
     return manifest
 
 
@@ -134,12 +139,12 @@ def render(snapshot, root=ROOT):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['build', 'validate-kit', 'check-latest'])
+    parser.add_argument('command', choices=['build', 'validate-kit', 'refresh-assets', 'check-latest'])
     parser.add_argument('--tag')
     args = parser.parse_args()
     try:
-        manifest = kit()
-        if args.command != 'validate-kit':
+        manifest = kit(refresh=args.command == 'refresh-assets')
+        if args.command not in ('validate-kit', 'refresh-assets'):
             if not args.tag:
                 parser.error('--tag is required')
             if args.command == 'check-latest':
