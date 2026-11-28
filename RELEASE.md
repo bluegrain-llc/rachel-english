@@ -182,8 +182,8 @@ Use a dedicated emulator, then explicitly opt in:
 adb pull /sdcard/Android/data/com.rachelenglish.companion.debug/files/showcase /tmp/rachel-showcase
 ```
 
-The PNGs show the dashboard, phrase soundboard, offline preferences and course
-removal. Review the captures, copy them directly into `site/` in this repository,
+The PNGs show the dashboard, populated course library, expanded course contents,
+phrase soundboard, quiz feedback, offline preferences and course removal. Review the captures, copy them directly into `site/` in this repository,
 then run `python3 scripts/site.py refresh-assets`. Keep the sample-data label
 and meaningful image descriptions on the page. Do not capture an enrolled user's
 profile or paid Academy materials for the public website.

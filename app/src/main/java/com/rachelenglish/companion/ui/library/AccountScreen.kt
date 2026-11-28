@@ -22,7 +22,6 @@ fun AccountScreen(
     state: AppState,
     onWifiOnly: (Boolean) -> Unit,
     onStorageLimit: (Long) -> Unit,
-    onRefresh: () -> Unit,
     onSignOut: (Boolean) -> Unit,
     onWebsite: (String) -> Unit,
     onDownloads: (() -> Unit)? = null,
@@ -82,10 +81,10 @@ fun AccountScreen(
                 Text("Library and progress", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 if (state.library.updatedAt > 0) Text("Last refreshed: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(state.library.updatedAt))}", style = MaterialTheme.typography.bodySmall)
                 Text("Your practice results and new study completions are saved on this device. Academy sync unavailable.", style = MaterialTheme.typography.bodyMedium)
+                Text("Your courses update automatically while the app is open and online.", style = MaterialTheme.typography.bodyMedium)
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onRefresh, enabled = !state.loading) { Text("Refresh library") }
                     if (onSignIn != null) TextButton(onClick = onSignIn) { Text("Sign in again") }
                 }
             }

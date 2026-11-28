@@ -14,3 +14,23 @@ figure{margin:0}.hero{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap
 @media(max-width:380px){.hero .download-row{flex-wrap:wrap}.hero h1{font-size:43px}}
 
 @media(max-width:720px){.installation h2 br{display:initial}}
+
+/* Course and practice screens lead into a separate configuration guide. */
+.masthead nav{display:flex;align-items:center;gap:24px;flex-wrap:wrap;justify-content:flex-end}
+.hero{grid-template-columns:minmax(0,1fr) 220px;gap:64px;padding-block:44px}
+.hero h1{font-size:clamp(42px,5vw,60px)}
+.showcases{padding-block:24px 60px}
+.showcase-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.showcase-card{padding:18px 14px 24px}
+.showcase-card h3{font-size:17px}
+.showcase-card figcaption>p{font-size:14px;line-height:1.65}
+.configuration{padding-block:52px 64px;border-top:1px solid var(--line)}
+.configuration-layout{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:48px;align-items:start}
+.configuration-options{display:grid;gap:24px}
+.configuration-options article{padding-bottom:22px;border-bottom:1px solid var(--line)}
+.configuration-options h3{font-size:17px;line-height:1.4;margin-bottom:8px}
+.configuration-options p{font-size:15px;color:var(--muted)}
+.configuration-screens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:1000px){.showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.showcase-card{padding:22px}.showcase-card .phone{max-width:240px;margin-inline:auto}.configuration-layout{grid-template-columns:1fr;gap:32px}.configuration-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.configuration-screens .showcase-card .phone{max-width:220px}}
+@media(max-width:720px){.masthead{align-items:flex-start;gap:16px}.masthead nav{gap:8px 16px}.masthead nav a{min-height:28px;display:inline-flex;align-items:center}.hero{grid-template-columns:1fr;gap:28px;padding-block:36px}.hero h1{font-size:46px}.hero-phone{max-width:220px}.showcases{padding-block:20px 40px}.showcase-grid{max-width:none}.showcase-card{padding:16px 12px 20px}.showcase-card .phone{border-width:3px;border-radius:17px}.showcase-card figcaption{margin-top:20px}.showcase-heading h2{font-size:35px}.configuration{padding-block:40px}.configuration-screens{gap:20px}.configuration-screens .showcase-card{padding:16px 12px 20px}}
+@media(max-width:520px){.masthead{flex-wrap:wrap}.masthead nav{justify-content:flex-start;gap:24px}.showcase-grid{grid-template-columns:1fr;max-width:360px}.showcase-card{padding:24px}.showcase-card .phone{max-width:240px}.configuration-options{grid-template-columns:1fr}.configuration-screens{grid-template-columns:1fr;max-width:360px;margin-inline:auto}.configuration-screens .showcase-card{padding:24px}.configuration-screens .showcase-card .phone{max-width:240px}}

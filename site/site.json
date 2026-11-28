@@ -5,12 +5,15 @@
   "signingCertificateSha256": "474501886f793a41b628c48260e48a54a1509a4189a389ecf3b989d6fcc54e0c",
   "schemaVersion": "1.0.0",
   "files": {
-    "index.template.html": "de0fbad3d38ea8f3abd61e1b397986702d4ae0145aaa7498112377f99336cce2",
-    "style.css": "1da2fe29b9544588f71e341d9c1c2af01cf9930843c175f3ea052d011a8f2c6e",
     "icon.svg": "4ca955512d48f454e28dec9aefb7a076869f694753b1f7e7b9c174bbe256543a",
-    "showcase-dashboard.png": "9be190257c5d8f846365a73bb5b29ba20e6c1ae21ad66899177f3fd09fa7e9a2",
+    "index.template.html": "e3ddbb0c2c8c92b20a7de5693d7ff5168badc1edf42f808830c1dd40ee1bf653",
+    "showcase-course.png": "0a1b4b55f6ca3dd828d66c2810d1ad365b30d0033d23c90c6cb365b74094d892",
+    "showcase-courses.png": "8826dd5d56af26415357b5fd2c653290601bd9aba3085065d3a7c86148fcec3f",
+    "showcase-dashboard.png": "4d047324196b2e7fd1411c6cdf18d7ccbb0417fb3f552b37c57867469137a8be",
+    "showcase-offline.png": "4745c0008ff3598fd9341ec129536849f8c3c03f1dfa5a97a4d738de7d063c41",
     "showcase-practice.png": "6cd245634a6577475303a68a4d3f7a310387474e3cefc0fe88f4270279e7bfd6",
+    "showcase-quiz.png": "f38b0cb4bc4113768c70889b960a548e46476275bea0d9b011b0b1bc82764fc9",
     "showcase-settings.png": "eb779697f1c22b79259a6edeae26c1a990b06c149583956f800760f0cefc55ca",
-    "showcase-offline.png": "5a408c83694072d8d1f2215ec8d263e108fe30404065ad4b809f6e9c36ef077f"
+    "style.css": "2148ad612850e650ad5e62fef888b5f386847bdefb9b8817ce642f4d7876ee08"
   }
 }

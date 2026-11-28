@@ -83,7 +83,7 @@ The drawer lists My Dashboard, Essentials, Daily Plan, All Courses, Downloads, C
 | D2 | Course contents | Open the course overview without starting another lesson. |
 | D3 | Recent lesson entry | Reopen that actual lesson at its saved position. |
 
-For an initial library failure, show Retry. With cached data, keep the dashboard usable and show a compact refresh error. Device-only current-lesson changes are labelled On this device when Academy synchronisation is unavailable.
+For an initial sign-in import failure, retain Retry. With cached data, refresh automatically while the app is in the foreground and has validated internet access. Refresh metadata after 15 minutes, retry temporary failures after one minute, and keep saved courses usable offline without a manual refresh control. Device-only current-lesson changes are labelled On this device when Academy synchronisation is unavailable.
 
 ## 3. Essentials, Daily Plan, and All Courses
 
@@ -95,7 +95,7 @@ Each card contains the original cover when available, title, short source descri
 | --- | --- | --- |
 | C1 | Search courses | Filter the current collection's indexed course titles as text changes. Clear restores the list; zero results names the query. Search works offline against indexed data. |
 | C2 | Course card actions | Same behaviour as D1 and D2. A finished course offers Review course rather than pretending there is an unfinished current lesson. |
-| C3 | Retry / Refresh library | Fetch actual metadata and merge it without erasing local progress. Session expiry offers Sign in again. |
+| C3 | Automatic library updates | Fetch due metadata on foreground or connectivity recovery and periodically while online. Retry transient failures automatically, preserve local progress, and retain Sign in again for session recovery. |
 
 Do not add category chips, sorting controls, notification bells, or filters unless a real use case and working data source are added to this plan.
 
@@ -260,7 +260,7 @@ Separate Academy account actions from app storage preferences in two labelled gr
 | A2 | Contact Academy support | Open the email app addressed to the inspected Academy support address; if no email handler exists, allow copying the address. |
 | A3 | Wi-Fi only switch | Persist the actual network constraint; apply it to queued transfers and explain when an active job will pause. |
 | A4 | Download storage limit | Choose a limit and enforce it before new transfers. A limit below current usage explains the conflict and offers Manage downloads; it does not silently delete material. |
-| A5 | Refresh library / Sign in again | Refresh authenticated metadata or start the actual sign-in flow. No always-spinning sync icon. |
+| A5 | Automatic library updates / Sign in again | Explain automatic metadata updates and start the actual sign-in flow for session recovery. There is no manual refresh button or always-spinning sync icon. |
 | A6 | Sign out | Confirm the account action and whether to remove its downloaded course materials. Clear credentials and isolate all remaining data by account; retained materials are accessible again only to that account. Keep recordings/history unless explicitly selected for deletion. |
 
 Offline launches while still signed in retain access to downloaded content. Explicit sign-out is a separate user action and returns to sign-in. Confirmation dialogs are reserved for destructive user actions and recording-loss decisions, not every normal tap.

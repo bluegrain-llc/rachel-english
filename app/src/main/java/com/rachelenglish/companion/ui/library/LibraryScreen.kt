@@ -27,7 +27,6 @@ fun LibraryScreen(
     collection: String,
     onCourse: (Course) -> Unit,
     onLesson: (Lesson) -> Unit,
-    onRefresh: () -> Unit,
 ) {
     var query by rememberSaveable(collection, state.library.accountId) { mutableStateOf("") }
     val listState = rememberSaveable(collection, state.library.accountId, saver = LazyListState.Saver) { LazyListState() }
@@ -66,7 +65,7 @@ fun LibraryScreen(
             }
         }
         state.error?.let { error -> item("error") {
-            InformationPanel(error) { TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Retry") } }
+            InformationPanel(error)
         } }
         if (dashboard && current != null && currentCourse != null) {
             item("current-label") { SectionTitle("My Current Lesson") }
@@ -103,12 +102,7 @@ fun LibraryScreen(
             }
         }
         if (state.library.courses.isEmpty() && !state.loading) item("empty") {
-            InformationPanel("Your course library has not loaded yet. Connect to the internet and refresh to import the courses available to your account.") {
-                Button(onClick = onRefresh) { Text("Refresh library") }
-            }
-        }
-        item("refresh") {
-            TextButton(onClick = onRefresh, enabled = !state.loading, modifier = Modifier.heightIn(min = 48.dp)) { Text("Refresh library") }
+            InformationPanel("Your courses update automatically when you are online. Saved courses remain available offline.")
         }
     }
 }

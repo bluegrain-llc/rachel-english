@@ -2,6 +2,8 @@
 
 An unofficial Android companion for Rachel’s English Academy. Sign in using the Academy’s own page, browse enrolled courses in the familiar Dashboard / Essentials / Daily Plan / All Courses structure, and quietly save courses you open for offline study.
 
+Your course list updates automatically while the app is open and online. The app refreshes metadata when it is more than 15 minutes old and retries temporary failures after one minute. Saved courses remain available without internet; no manual refresh is needed.
+
 The app supports ordinary native video and timed captions, lesson audio, teaching text/images, normal/slow soundboards, microphone recordings, and supported multiple-choice practice. Downloaded material and study history are private to the device and account. Local completion and quiz scores do not update official Academy progress. Community, live events, external forms, and unsupported embeds open their original online pages.
 
 ## Install
