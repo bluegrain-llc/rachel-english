@@ -39,6 +39,11 @@ python3 scripts/release.py build --tag v0.2.0 --signing-config /private/path/sig
 ```
 
 The last command also runs release lint. Files appear under `dist/v0.2.0/`.
+The build must start from clean, committed source. It cleans and rebuilds both
+signed artifacts without cached task outputs, then records their source commit
+and hashes in the ignored `.release/build.json`. The `package` command accepts
+only outputs matching that record and the current clean source. Both the APK
+and AAB are checked for the expected package, version and non-debuggability.
 Signing data stays outside the repository. The private JSON file contains:
 
 ```json

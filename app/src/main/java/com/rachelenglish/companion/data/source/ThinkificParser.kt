@@ -174,8 +174,7 @@ object ThinkificParser {
             val assets = htmlAssets(sanitize(raw)).toMutableList()
             // Native soundboards replace only the media rows; accompanying teaching notes remain.
             if (soundboard.isNotEmpty()) {
-                doc.select("table").filter { it.select("audio, a[href$=.mp3], a[href*=.mp3?]").isNotEmpty() }.forEach(Element::remove)
-                doc.select("audio").forEach(Element::remove)
+                doc.select("audio, a[href$=.mp3], a[href*=.mp3?]").forEach(Element::remove)
             }
             LessonContent(lesson.id, sanitize(doc.body().html()), soundboard = soundboard, assets = assets.distinctBy { it.id })
         }

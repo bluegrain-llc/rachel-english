@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "com.rachelenglish.companion"
@@ -21,7 +23,8 @@ def run(*args, capture=False, env=None, cwd=ROOT):
     return result.stdout.strip() if capture else None
 
 
-def version(root=ROOT):
+def version(root=None):
+    root = root or ROOT
     values = dict(line.split("=", 1) for line in (root / "version.properties").read_text().splitlines()
                   if line.strip() and not line.startswith("#"))
     if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", values.get("versionName", "")):
@@ -33,7 +36,8 @@ def version(root=ROOT):
     return values
 
 
-def validate(tag, root=ROOT):
+def validate(tag, root=None):
+    root = root or ROOT
     values = version(root)
     if tag != "v" + values["versionName"]:
         raise ValueError("Tag must exactly match versionName in version.properties")
@@ -74,13 +78,7 @@ def verify_apk(apk, values):
     return info
 
 
-def package(tag):
-    values = validate(tag)
-    output = ROOT / "dist" / tag
-    output.mkdir(parents=True, exist_ok=True)
-    apk = ROOT / "app/build/outputs/apk/release/app-release.apk"
-    aab = ROOT / "app/build/outputs/bundle/release/app-release.aab"
-    verify_apk(apk, values)
+def verify_bundle(aab, values):
     bundle_check = run("jarsigner", "-verify", str(aab), capture=True)
     if "jar verified." not in bundle_check:
         raise ValueError("Release bundle signature verification failed")
@@ -88,12 +86,58 @@ def package(tag):
     fingerprint = re.search(r"SHA256:\s*([0-9A-F:]+)", certificate)
     if not fingerprint or fingerprint[1].replace(":", "").lower() != values["signingCertificateSha256"]:
         raise ValueError("Bundle signing identity differs from the pinned release identity")
+    # AAB base modules contain protobuf XML. Convert it with the pinned SDK tools
+    # so package/version checks inspect the bundle itself, independently of the APK.
+    tools = android_tools()
+    with tempfile.TemporaryDirectory() as temporary:
+        proto = Path(temporary) / "base.apk"
+        binary = Path(temporary) / "binary.apk"
+        with zipfile.ZipFile(aab) as source, zipfile.ZipFile(proto, "w") as target:
+            for name in source.namelist():
+                if name == "base/manifest/AndroidManifest.xml":
+                    target.writestr("AndroidManifest.xml", source.read(name))
+                elif name == "base/resources.pb" or name.startswith("base/res/"):
+                    target.writestr(name.removeprefix("base/"), source.read(name))
+        run(str(tools / "aapt2"), "convert", "--output-format", "binary", "-o", str(binary), str(proto))
+        info = run(str(tools / "aapt"), "dump", "badging", str(binary), capture=True)
+    expected = f"package: name='{PACKAGE}' versionCode='{values['versionCode']}' versionName='{values['versionName']}'"
+    if not info.startswith(expected) or "application-debuggable" in info:
+        raise ValueError("Release bundle package/version/debuggability verification failed")
+
+
+def clean_source():
+    if run("git", "status", "--porcelain", "--untracked-files=all", capture=True):
+        raise ValueError("Commit all source changes before building or packaging a release")
+    return run("git", "rev-parse", "HEAD", capture=True)
+
+
+def build_outputs():
+    return [ROOT / "app/build/outputs/apk/release/app-release.apk",
+            ROOT / "app/build/outputs/bundle/release/app-release.aab"]
+
+
+def package(tag):
+    values = validate(tag)
+    commit = clean_source()
+    provenance_file = ROOT / ".release/build.json"
+    if not provenance_file.is_file():
+        raise ValueError("Build the release through this tool before packaging existing outputs")
+    provenance = json.loads(provenance_file.read_text())
+    if provenance.get("sourceCommit") != commit or provenance.get("tag") != tag or provenance.get("artifacts") != {p.name: digest(p) for p in build_outputs()}:
+        raise ValueError("Release outputs do not match their build source; rebuild the release")
+    output = ROOT / "dist" / tag
+    output.mkdir(parents=True, exist_ok=True)
+    apk = ROOT / "app/build/outputs/apk/release/app-release.apk"
+    aab = ROOT / "app/build/outputs/bundle/release/app-release.aab"
+    verify_apk(apk, values)
+    verify_bundle(aab, values)
     assets = {}
     for source, suffix in [(apk, "apk"), (aab, "aab")]:
         target = output / f"rachel-english-{values['versionName']}.{suffix}"
         target.write_bytes(source.read_bytes())
         assets[target.name] = digest(target)
-    commit = run("git", "rev-parse", "HEAD", capture=True)
+    if clean_source() != commit:
+        raise ValueError("Source changed while packaging the release")
     metadata = {"tag": tag, "versionName": values["versionName"], "versionCode": int(values["versionCode"]),
                 "packageId": PACKAGE, "sourceCommit": commit, "minSdk": 26, "targetSdk": 36,
                 "signingCertificateSha256": values["signingCertificateSha256"], "artifacts": assets}
@@ -106,13 +150,20 @@ def package(tag):
 
 def build(tag, signing_config):
     validate(tag)
+    commit = clean_source()
+    provenance = ROOT / ".release/build.json"
+    provenance.unlink(missing_ok=True)
     env = os.environ.copy()
     if signing_config:
         config = json.loads(Path(signing_config).expanduser().read_text())
         env.update({key: config[key] for key in SECRET_NAMES})
     if any(not env.get(key) for key in SECRET_NAMES):
         raise ValueError("Release signing variables are missing; see RELEASE.md")
-    run(str(ROOT / "gradlew"), ":app:assembleRelease", ":app:bundleRelease", ":app:lintRelease", env=env)
+    run(str(ROOT / "gradlew"), ":app:clean", ":app:assembleRelease", ":app:bundleRelease", ":app:lintRelease", "--no-build-cache", "--rerun-tasks", env=env)
+    if clean_source() != commit:
+        raise ValueError("Source changed during the release build")
+    provenance.parent.mkdir(parents=True, exist_ok=True)
+    provenance.write_text(json.dumps({"sourceCommit": commit, "tag": tag, "artifacts": {p.name: digest(p) for p in build_outputs()}}) + "\n")
     package(tag)
 
 
@@ -138,6 +189,7 @@ def publish(tag, repository):
         if digest(output / name) != sha:
             raise ValueError("Artifact differs from the release manifest")
     verify_apk(output / f"rachel-english-{values['versionName']}.apk", values)
+    verify_bundle(output / f"rachel-english-{values['versionName']}.aab", values)
     # Stable versions must move forward. A rerun may resume its own draft.
     releases = json.loads(run("gh", "api", f"repos/{repository}/releases?per_page=100", capture=True))
     own = next((item for item in releases if item["tag_name"] == tag), None)
@@ -160,7 +212,6 @@ def publish(tag, repository):
     files = [output / name for name in sorted(expected)] + [output / "release.json", output / "SHA256SUMS"]
     run("gh", "release", "upload", tag, *(str(path) for path in files), "--repo", repository, "--clobber")
     # Verify the actual uploaded bytes before making the draft public.
-    import tempfile
     with tempfile.TemporaryDirectory() as temporary:
         run("gh", "release", "download", tag, "--repo", repository, "--dir", temporary)
         for path in files:
@@ -185,7 +236,7 @@ def main():
             package(args.tag)
         else:
             publish(args.tag, args.repo)
-    except (ValueError, subprocess.CalledProcessError, OSError, KeyError) as error:
+    except (ValueError, subprocess.CalledProcessError, OSError, KeyError, zipfile.BadZipFile) as error:
         print(f"Release failed: {error}", file=sys.stderr)
         return 1
     return 0

@@ -70,7 +70,7 @@ fun LessonHtml(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current.density
-    var height by remember(html) { mutableFloatStateOf(64f) }
+    var height by remember { mutableFloatStateOf(64f) }
     val currentOnUrl by rememberUpdatedState(onOpenUrl)
     val appState by repository.state.collectAsStateWithLifecycle()
     var assetRevision by remember(html) { mutableStateOf<List<HtmlAssetRevision>>(emptyList()) }

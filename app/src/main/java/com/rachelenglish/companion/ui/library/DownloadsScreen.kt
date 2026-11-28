@@ -183,14 +183,14 @@ private fun downloadMaterialDetails(state: AppState, task: DownloadTask): List<D
                 AssetKind.IMAGE -> "Teaching image"
                 AssetKind.CAPTION -> "Timed captions"
             }
-            val assetId = state.local.assets.values.firstOrNull { it.url == spec.url }?.id ?: spec.id
+            val assetId = spec.id
             val context = quizContexts[spec.url]?.let { "$it · " }.orEmpty()
             details.putIfAbsent(spec.url, DownloadMaterialDetail(assetId, spec.url, "$lessonTitle · $context$type"))
         }
     }
     state.course(task.courseId)?.let { course ->
         DownloadPlanner.coverAsset(course.id, course.coverUrl)?.let { cover ->
-            val assetId = state.local.assets.values.firstOrNull { it.url == cover.url }?.id ?: cover.id
+            val assetId = cover.id
             details.putIfAbsent(cover.url, DownloadMaterialDetail(assetId, cover.url, "${course.title} · Course cover"))
         }
     }

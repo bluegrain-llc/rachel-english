@@ -257,6 +257,21 @@ class LibraryUiTest {
         compose.runOnIdle { assertEquals("slow-asset", redownloaded) }
     }
 
+    @Test fun sharedCoverUrlRepairsTheSelectedCoursesOwnAsset() {
+        var redownloaded: String? = null
+        val url = "https://example.test/shared-cover.png"
+        val selectedCourse = course.copy(coverUrl = url)
+        val ready = DownloadTask("ready", course.id, listOf(first.id), status = DownloadStatus.READY)
+        val otherCover = LocalAsset("course-cover:2", url, "missing-other-cover", 100)
+        val ownCover = com.rachelenglish.companion.data.download.DownloadPlanner.coverAsset(course.id, url)!!
+        compose.setContent {
+            AcademyTheme { DownloadsScreen(state.copy(library = state.library.copy(courses = listOf(selectedCourse)), local = LocalState(downloads = listOf(ready), assets = mapOf(otherCover.id to otherCover))), {}, {}, {}, {}, {}, {}, onRedownloadAsset = { redownloaded = it }) }
+        }
+        compose.onNodeWithContentDescription("Show download details").performClick()
+        compose.onNodeWithContentDescription("Redownload ${course.title} · Course cover").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(ownCover.id, redownloaded) }
+    }
+
     @Test fun longMaterialDetailsHaveFunctionalShowAllAndFewer() {
         val clips = (1..10).map { PhraseClip("phrase-$it", "Phrase $it", normalUrl = "https://example.test/$it.mp3") }
         val content = LessonContent(first.id, soundboard = clips)

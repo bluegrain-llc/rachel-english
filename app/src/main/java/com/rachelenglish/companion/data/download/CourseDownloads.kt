@@ -150,6 +150,12 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
 
     suspend fun useMobileData(id: String) = resume(id, true)
 
+    /** Authentication recovery leaves manually paused downloads paused. */
+    suspend fun resumeAfterSignIn() {
+        repository.state.value.local.downloads.filter { it.status == DownloadStatus.NEEDS_SIGN_IN }
+            .forEach { resume(it.id) }
+    }
+
     suspend fun cancel(id: String) = remove(id)
 
     /** Force one dependency to be fetched again, preserving the existing plans and all other assets. */

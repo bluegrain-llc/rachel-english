@@ -4,6 +4,8 @@ import android.Manifest
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.webkit.WebView
+import android.database.sqlite.SQLiteDatabase
+import androidx.media3.common.Player
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -111,6 +113,105 @@ class LessonPracticeTest {
         waitFor { !playback.state.value.playing }
         withContext(Dispatchers.Main) { playback.stop() }
         assertNull(playback.state.value.url)
+    }
+
+    @Test fun completedAudioRestartsWithOnePress() = runBlocking {
+        val file = File(context.cacheDir, "completed-${UUID.randomUUID()}.wav").also { files += it }
+        writeSilenceWav(file, 1)
+        withContext(Dispatchers.Main) { playback.play(file.path, "Completed audio", lesson.id) }
+        waitFor { playback.state.value.playing }
+        repeat(100) {
+            if (withContext(Dispatchers.Main) { playback.player()?.playbackState == Player.STATE_ENDED }) return@repeat
+            delay(50)
+        }
+        withContext(Dispatchers.Main) {
+            assertEquals(Player.STATE_ENDED, playback.player()?.playbackState)
+            playback.toggle()
+        }
+        waitFor { playback.state.value.playing }
+    }
+
+    @Test fun rapidCheckboxSelectionsMergeBeforeRecomposition() {
+        val multiple = quiz.copy(questions = quiz.questions.map { it.copy(multiple = true) })
+        compose.setContent {
+            val state by repository.state.collectAsState()
+            AcademyLessonTheme { LessonScreen(state, lesson, content.copy(quiz = multiple), repository, playback, {}, {}) }
+        }
+        compose.waitUntil(10000) { repository.state.value.local.quizAttempts.isNotEmpty() }
+        val selectA = compose.onNodeWithContentDescription("Answer 1: A").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        val selectB = compose.onNodeWithContentDescription("Answer 2: B").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnIdle { selectA(); selectB() }
+        compose.waitUntil(5000) { repository.state.value.local.quizAttempts.last().answers[1]?.size == 2 }
+        assertEquals(setOf(11L, 12L), repository.state.value.local.quizAttempts.last().answers[1]?.toSet())
+    }
+
+    @Test fun initialPracticeSaveFailureIsVisibleAndCanBeRetried() {
+        SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("CREATE TRIGGER fail_practice_save BEFORE INSERT ON documents WHEN NEW.`key`='synthetic-practice-account:local' BEGIN SELECT RAISE(FAIL, 'Synthetic save failure'); END")
+        }
+        compose.setContent {
+            val state by repository.state.collectAsState()
+            AcademyLessonTheme { LessonScreen(state, lesson, content, repository, playback, {}, {}) }
+        }
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Retry practice").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Preparing your practice attempt…").assertDoesNotExist()
+        compose.onNodeWithText("Synthetic save failure", substring = true).assertExists()
+        SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READWRITE).use { it.execSQL("DROP TRIGGER fail_practice_save") }
+        compose.onNodeWithText("Retry practice").performScrollTo().performClick()
+        compose.waitUntil(5000) { repository.state.value.local.quizAttempts.isNotEmpty() }
+        compose.onNodeWithText("Confirm").assertExists()
+    }
+
+    @Test fun retainedReadingViewResizesWhenTheHtmlChanges() {
+        var html by androidx.compose.runtime.mutableStateOf("<p>Short text.</p>")
+        compose.setContent { Column { LessonHtml(html, repository, {}) } }
+        var web: WebView? = null
+        onView(isAssignableFrom(WebView::class.java)).check { view, failure ->
+            if (failure != null) throw failure
+            web = view as WebView
+        }
+        compose.waitUntil(10000) { compose.runOnIdle { web?.progress == 100 && (web?.contentHeight ?: 0) > 0 } }
+        compose.runOnIdle { html = "<p>A longer teaching paragraph.</p>".repeat(20) }
+        compose.waitUntil(10000) { compose.runOnIdle { (web?.height ?: 0) > context.resources.displayMetrics.density * 200 } }
+    }
+
+    @Test fun failedRecordingSaveSurvivesControllerDisposalAndRepositoryRestart() = runBlocking {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
+        val recorder = RecordingController(context, repository, playback)
+        withContext(Dispatchers.Main) { recorder.start(lesson.id, "recover-after-disposal") }
+        assertTrue(recorder.state.value.recording)
+        delay(1000)
+        repository.close()
+        withContext(Dispatchers.Main) {
+            assertFalse(recorder.stop())
+            recorder.release()
+        }
+        delay(300)
+        val source = repository.source
+        repository = AcademyRepository(context, source, databaseName)
+        repository.initialise()
+        val take = repository.state.value.local.recordings.single { it.phraseId == "recover-after-disposal" }
+        assertTrue(File(take.path).length() > 0)
+        assertTrue(take.durationMillis >= 250)
+        assertFalse(File(take.path + ".pending.json").exists())
+    }
+
+    @Test fun reopeningRecordingsRecoversADisposedTakeAfterStorageRecovers() = runBlocking {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
+        val recorder = RecordingController(context, repository, playback)
+        withContext(Dispatchers.Main) { recorder.start(lesson.id, "recover-on-reopen") }
+        assertTrue(recorder.state.value.recording)
+        delay(1000)
+        SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("CREATE TRIGGER fail_recording_save BEFORE INSERT ON documents WHEN NEW.`key`='synthetic-practice-account:local' BEGIN SELECT RAISE(FAIL, 'Synthetic save failure'); END")
+        }
+        withContext(Dispatchers.Main) { assertFalse(recorder.stop()); recorder.release() }
+        delay(300)
+        SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READWRITE).use { it.execSQL("DROP TRIGGER fail_recording_save") }
+        repository.recoverRecordings()
+        val take = repository.state.value.local.recordings.single { it.phraseId == "recover-on-reopen" }
+        assertTrue(File(take.path).length() > 0)
+        assertFalse(File(take.path + ".pending.json").exists())
     }
 
     @Test fun microphoneRecordingProducesAStoredPlayableTake() = runBlocking {

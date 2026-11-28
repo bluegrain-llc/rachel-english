@@ -304,13 +304,20 @@ private fun QuizPractice(
     val scope = rememberCoroutineScope()
     var error by remember(lesson.id) { mutableStateOf<String?>(null) }
     val attempt = state.local.quizAttempts.lastOrNull { it.lessonId == lesson.id }
-    fun save(updated: QuizAttempt) {
+    fun save(transform: (QuizAttempt?) -> QuizAttempt) {
         scope.launch {
-            runCatching { repository.updateLocal { local -> local.copy(quizAttempts = local.quizAttempts.filterNot { it.id == updated.id } + updated) } }
+            runCatching { repository.updateLocal { local ->
+                val updated = transform(local.quizAttempts.lastOrNull { it.lessonId == lesson.id })
+                local.copy(quizAttempts = local.quizAttempts.filterNot { it.id == updated.id } + updated)
+            } }
                 .onFailure { error = it.message ?: "Could not save your answer." }
         }
     }
-    fun newAttempt() = save(QuizAttempt(UUID.randomUUID().toString(), lesson.id))
+    fun updateAttempt(transform: (QuizAttempt) -> QuizAttempt) = save { latest ->
+        check(latest != null && latest.id == attempt?.id) { "This practice attempt changed. Please try again." }
+        transform(latest)
+    }
+    fun newAttempt() { error = null; save { QuizAttempt(UUID.randomUUID().toString(), lesson.id) } }
     LaunchedEffect(lesson.id, quiz.questions.size) { if (attempt == null && quiz.questions.isNotEmpty()) newAttempt() }
     if (quiz.questions.isEmpty()) { Text("This quiz has no available questions."); return }
     val missing = content.assets.count { it.required && repository.localFile(it.url) == null }
@@ -318,8 +325,12 @@ private fun QuizPractice(
         Text("Download the complete quiz before practising offline. $missing required media files are missing.")
         return
     }
-    if (attempt == null) { Text("Preparing your practice attempt…"); return }
     if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error)
+    if (attempt == null) {
+        if (error == null) Text("Preparing your practice attempt…")
+        else Button(onClick = ::newAttempt) { Text("Retry practice") }
+        return
+    }
     if (attempt.finishedAt > 0) {
         Text("Practice result on this device", style = MaterialTheme.typography.titleLarge)
         Text(attempt.scorePercent?.let { "Your practice score: $it%" } ?: "Your practice answers have been saved.")
@@ -339,11 +350,11 @@ private fun QuizPractice(
     question.choices.forEachIndexed { n, choice ->
         OutlinedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
-                Row(Modifier.fillMaxWidth().clickable(enabled = !confirmed) { save(QuizLogic.select(attempt, question, choice.id)) }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable(enabled = !confirmed) { updateAttempt { QuizLogic.select(it, question, choice.id) } }, verticalAlignment = Alignment.CenterVertically) {
                     val answerText = plainLessonText(choice.textHtml)
                     val answerLabel = if (answerText.isBlank()) "Answer ${n + 1}" else "Answer ${n + 1}: $answerText"
-                    if (question.multiple) Checkbox(checked = choice.id in selected, onCheckedChange = if (confirmed) null else { _ -> save(QuizLogic.select(attempt, question, choice.id)) }, modifier = Modifier.semantics { contentDescription = answerLabel })
-                    else RadioButton(selected = choice.id in selected, onClick = if (confirmed) null else { { save(QuizLogic.select(attempt, question, choice.id)) } }, modifier = Modifier.semantics { contentDescription = answerLabel })
+                    if (question.multiple) Checkbox(checked = choice.id in selected, onCheckedChange = if (confirmed) null else { _ -> updateAttempt { QuizLogic.select(it, question, choice.id) } }, modifier = Modifier.semantics { contentDescription = answerLabel })
+                    else RadioButton(selected = choice.id in selected, onClick = if (confirmed) null else { { updateAttempt { QuizLogic.select(it, question, choice.id) } } }, modifier = Modifier.semantics { contentDescription = answerLabel })
                     Text(answerText.ifBlank { "Answer ${n + 1}" }, modifier = Modifier.weight(1f))
                 }
                 // Preserve images in answers, while native media controls remain operable.
@@ -353,7 +364,7 @@ private fun QuizPractice(
         }
     }
     if (!confirmed) {
-        Button(onClick = { save(QuizLogic.confirm(attempt, question)) }, enabled = selected.isNotEmpty()) { Text("Confirm") }
+        Button(onClick = { updateAttempt { QuizLogic.confirm(it, question) } }, enabled = selected.isNotEmpty()) { Text("Confirm") }
     } else {
         val correct = if (quiz.gradingSupported) QuizLogic.isCorrect(attempt, question) else null
         Text(when (correct) { true -> "Correct for this practice question."; false -> "Review this answer and try again in your next practice attempt."; null -> "Practice answer saved." })
@@ -361,8 +372,8 @@ private fun QuizPractice(
         embeddedAudio(question.explanationHtml).forEachIndexed { n, url -> AudioControls(url, "Explanation audio ${n + 1}", lesson.id, repository, playback, online, showRepeat = false) }
         Button(onClick = {
             playback.stop()
-            if (index == quiz.questions.lastIndex) save(attempt.copy(finishedAt = System.currentTimeMillis(), scorePercent = QuizLogic.score(attempt, quiz)))
-            else save(attempt.copy(questionIndex = index + 1))
+            if (index == quiz.questions.lastIndex) updateAttempt { it.copy(finishedAt = System.currentTimeMillis(), scorePercent = QuizLogic.score(it, quiz)) }
+            else updateAttempt { it.copy(questionIndex = index + 1) }
         }) { Text(if (index == quiz.questions.lastIndex) "Finish practice" else "Next") }
     }
 }

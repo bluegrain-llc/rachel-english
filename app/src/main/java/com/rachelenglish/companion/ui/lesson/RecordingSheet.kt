@@ -63,6 +63,12 @@ fun RecordingSheet(
     var deleteTake by remember { mutableStateOf<RecordingTake?>(null) }
     val takes = state.local.recordings.filter { it.lessonId == lesson.id && it.phraseId == target.phraseId }.sortedByDescending { it.createdAt }
 
+    LaunchedEffect(controller) {
+        try { repository.recoverRecordings() }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { error = "A previous recording could not be recovered. Try reopening this lesson when storage is available." }
+    }
+
     fun start() { scope.launch { controller.start(lesson.id, target.phraseId) } }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionDenied = !granted
