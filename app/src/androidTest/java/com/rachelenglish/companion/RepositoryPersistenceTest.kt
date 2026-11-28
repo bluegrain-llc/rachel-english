@@ -6,6 +6,8 @@ import com.rachelenglish.companion.data.AcademyRepository
 import com.rachelenglish.companion.data.source.AcademySource
 import com.rachelenglish.companion.domain.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +23,59 @@ class RepositoryPersistenceTest {
         override fun hasSession() = true
         override suspend fun loadLibrary() = Library(account, "Test student", listOf(Course(1, "synthetic", "Synthetic course", chapters = listOf(Chapter(10, "Part 1", 0)), lessons = listOf(Lesson(100, 200, 1, 10, "Synthetic lesson", LessonType.TEXT, 0, "100-synthetic", "https://example.com/lesson")), remoteCompletedIds = setOf(101))), updatedAt = 1)
         override suspend fun loadContent(lesson: Lesson) = LessonContent(lesson.id, html = "<p>Synthetic fixture</p>")
+    }
+
+    @Test fun signOutInvalidatesAnInFlightRefreshAndItsPersistedAccount() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "refresh-race-${UUID.randomUUID()}.db"
+        val entered = CompletableDeferred<Unit>()
+        val response = CompletableDeferred<Library>()
+        val fake = FakeSource()
+        var hold = false
+        val source = object : AcademySource by fake {
+            override suspend fun loadLibrary(): Library {
+                if (!hold) return fake.loadLibrary()
+                entered.complete(Unit)
+                return response.await()
+            }
+        }
+        var repository = AcademyRepository(context, source, name)
+        try {
+            repository.initialise(); repository.refresh()
+            hold = true
+            val refresh = async { repository.refresh() }
+            entered.await()
+            repository.signOut(false)
+            response.complete(fake.loadLibrary())
+            assertTrue(runCatching { refresh.await() }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+            assertFalse(repository.state.value.signedIn)
+            repository.close()
+            repository = AcademyRepository(context, source, name)
+            repository.initialise()
+            assertFalse(repository.state.value.signedIn)
+        } finally { repository.close(); context.deleteDatabase(name) }
+    }
+
+    @Test fun failedAccountSwitchKeepsSubsequentSavesWithTheVisibleAccount() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "switch-failure-${UUID.randomUUID()}.db"
+        val source = FakeSource()
+        var repository = AcademyRepository(context, source, name)
+        try {
+            repository.initialise(); repository.refresh()
+            SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                db.execSQL("INSERT OR REPLACE INTO documents (`key`,value) VALUES (?,?)", arrayOf("student-b:local", "corrupt"))
+            }
+            source.account = "student-b"
+            assertNotNull(runCatching { repository.refresh() }.exceptionOrNull())
+            assertEquals("student-a", repository.state.value.library.accountId)
+            repository.completeLesson(100)
+            repository.close()
+            repository = AcademyRepository(context, source, name)
+            repository.initialise()
+            assertEquals("student-a", repository.state.value.library.accountId)
+            assertTrue(100L in repository.state.value.local.completedIds)
+        } finally { repository.close(); context.deleteDatabase(name) }
     }
 
     @Test fun localStudySurvivesRestartRefreshAndSignOutButIsIsolatedByAccount() = runBlocking {

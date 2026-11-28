@@ -97,10 +97,10 @@ private fun AcademyApp(graph: AcademyApplication) {
         }
     }
     fun signIn() = runAction { graph.courseDownloads.pauseAll(); openWebsite("https://www.rachelsenglishacademy.com/users/sign_in", true) }
-    fun refresh() {
+    fun refresh(afterSignIn: Boolean = false) {
         importFailure = null
         graph.applicationScope.launch {
-            try { repository.refresh(); graph.courseDownloads.reconcile() }
+            try { repository.refresh(); graph.courseDownloads.reconcile(); if (afterSignIn) graph.courseDownloads.resumeAfterSignIn() }
             catch (_: CancellationException) { }
             catch (e: Exception) { repository.showError(e.message ?: "Could not import your courses. Try again.") }
         }
@@ -157,7 +157,7 @@ private fun AcademyApp(graph: AcademyApplication) {
         AcademyWebScreen(
             url = webUrl!!, signingIn = signingIn,
             onClose = { webUrl = null; signingIn = false },
-            onSignedIn = { webUrl = null; signingIn = false; refresh() },
+            onSignedIn = { webUrl = null; signingIn = false; refresh(afterSignIn = true) },
         )
         return
     }
@@ -189,11 +189,11 @@ private fun AcademyApp(graph: AcademyApplication) {
                             else {
                                 Text("Could not open your saved library.", style = MaterialTheme.typography.titleMedium)
                                 Text(startupFailure!!)
-                                Button(onClick = { startupFailure = null; runAction { repository.initialise(); if (repository.state.value.signedIn) graph.courseDownloads.reconcile() } }) { Text("Retry opening library") }
+                                Button(onClick = { startupFailure = null; graph.initialiseLibrary() }) { Text("Retry opening library") }
                             }
                         }
                     } else if (!state.signedIn) {
-                        SignInScreen(state.loading, importFailure, onSignIn = ::signIn, onRetry = ::refresh, onSignOut = { signOut(false) })
+                        SignInScreen(state.loading, importFailure, onSignIn = ::signIn, onRetry = { refresh() }, onSignOut = { signOut(false) })
                     } else {
                         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                         if (history.size > 1 && currentLesson == null) TextButton(onClick = { history.removeAt(history.lastIndex) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null); Text("Back") }
@@ -240,10 +240,10 @@ private fun AcademyApp(graph: AcademyApplication) {
                                     onDownloadVideos = { value -> runAction { repository.updateLocal { it.copy(downloadVideos = value) } } },
                                     onWifiOnly = { value -> runAction { repository.updateLocal { it.copy(wifiOnly = value) }; graph.courseDownloads.refreshConstraints() } },
                                     onStorageLimit = { value -> runAction { repository.updateLocal { it.copy(storageLimitBytes = value) } } },
-                                    onRefresh = ::refresh, onSignIn = ::signIn,
+                                    onRefresh = { refresh() }, onSignIn = ::signIn,
                                     onSignOut = ::signOut, onWebsite = { openWebsite(it) }, onDownloads = { navigate("offline") })
                                 else -> LibraryScreen(state, if (route == "dashboard") "My Dashboard" else route,
-                                    onCourse = { navigate("course:${it.id}") }, onLesson = ::openLesson, onRefresh = ::refresh)
+                                    onCourse = { navigate("course:${it.id}") }, onLesson = ::openLesson, onRefresh = { refresh() })
                             }
                             }
                         }

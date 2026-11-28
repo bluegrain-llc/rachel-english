@@ -49,6 +49,31 @@ class HttpAssetTransferTest {
         assertEquals("bytes=3-", server.takeRequest().getHeader("Range"))
     }
 
+    @Test fun restartingReclaimsOldPartialBeforeCheckingQuota() = runBlocking {
+        partial("abc", 6)
+        server.enqueue(MockResponse().setHeader("ETag", "\"v2\"").setBody("uvwxyz"))
+        val result = HttpAssetTransfer(directory).download(asset(6), checkCapacity = { additional ->
+            val occupied = directory.listFiles().orEmpty().filter { it.extension == "part" }.sumOf { it.length() }
+            if (occupied + additional > 6) throw StorageLimitException("full")
+        })
+        assertEquals("uvwxyz", result.file.readText())
+    }
+
+    @Test fun cancellingRestartBeforeFirstByteCannotRelabelOldPartial() = runBlocking {
+        partial("abc", 6)
+        server.enqueue(MockResponse().setHeader("ETag", "\"v2\"").setBody("UVWXYZ"))
+        val error = runCatching {
+            HttpAssetTransfer(directory).download(asset(6), onProgress = { throw CancellationException("pause before reading") })
+        }.exceptionOrNull()
+        assertTrue(error is CancellationException)
+        assertEquals(0L, File(directory, "${DownloadPlanner.stableKey("test-audio")}.part").length())
+        server.enqueue(MockResponse().setHeader("ETag", "\"v2\"").setBody("UVWXYZ"))
+        val result = HttpAssetTransfer(directory).download(asset(6))
+        assertEquals("UVWXYZ", result.file.readText())
+        assertEquals("bytes=3-", server.takeRequest().getHeader("Range"))
+        assertNull(server.takeRequest().getHeader("Range"))
+    }
+
     @Test fun publishedFileCanBeRecoveredAfterCrashBeforeRepositoryRegistration() = runBlocking {
         server.enqueue(MockResponse().setBody("complete-audio"))
         val first = HttpAssetTransfer(directory).download(asset())

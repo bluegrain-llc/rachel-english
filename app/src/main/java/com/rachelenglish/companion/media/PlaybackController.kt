@@ -138,8 +138,9 @@ class PlaybackController(context: Context, private val repository: AcademyReposi
 
     fun toggle() {
         controller?.let { player ->
-            if (player.isPlaying || player.playWhenReady) { player.pause(); persistPosition() }
-            else { if (player.playbackState == Player.STATE_ENDED) player.seekTo(0); player.play() }
+            if (player.playbackState == Player.STATE_ENDED) { player.seekTo(0); player.play() }
+            else if (player.isPlaying || player.playWhenReady) { player.pause(); persistPosition() }
+            else player.play()
         }
     }
     fun pause() { controller?.pause(); persistPosition() }

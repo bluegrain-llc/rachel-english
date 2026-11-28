@@ -68,7 +68,7 @@ class ThinkificParserTest {
         assertEquals(1, content.assets.count { it.kind == AssetKind.IMAGE })
         assertTrue(content.html.contains("Teaching notes"))
         assertFalse(content.html.contains("<audio"))
-        assertFalse(content.html.contains("<table"))
+        assertTrue(content.html.contains("<table"))
     }
 
     @Test fun sanitizationRetainsTeachingMediaWithoutScriptsOrExternalCss() {
@@ -81,6 +81,16 @@ class ThinkificParserTest {
         assertFalse(html.contains("<iframe"))
         assertFalse(html.contains("javascript:"))
         assertFalse(html.contains("bad.example"))
+    }
+
+    @Test fun soundboardsPreserveTeachingNotesAndImagesInsideTheSameTable() {
+        val root = obj("""{"html_item":{"html_text":"<table><tr><td>Remember this pronunciation.</td><td><img src='https://media.example.test/note.png'></td></tr><tr><td>Sample phrase</td><td><audio src='https://media.example.test/phrase.mp3'></audio><p>Repeat three times.</p></td></tr></table>"}}""")
+        val content = parser.content(lesson(LessonType.TEXT), root)
+        assertEquals(1, content.soundboard.size)
+        assertTrue(content.html.contains("Remember this pronunciation."))
+        assertTrue(content.html.contains("Repeat three times."))
+        assertTrue(content.html.contains("note.png"))
+        assertFalse(content.html.contains("<audio"))
     }
 
     @Test fun websiteExportFlagsAreSeparateFromOrdinaryPrivatePlaybackCapability() {

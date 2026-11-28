@@ -16,6 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.rachelenglish.companion.data.source.AcademySource
 import com.rachelenglish.companion.domain.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,11 +72,13 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
         }).build()
     private val dao = database.documents()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val recordingJournal = RecordingJournal(context.filesDir)
     private val mutex = Mutex()
     private val contentMutex = Mutex()
     private val mutableState = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = mutableState.asStateFlow()
     @Volatile private var accountId: String = ""
+    private var refreshGeneration = 0L
 
     suspend fun initialise() = mutex.withLock {
         accountId = dao.get("activeAccount") ?: ""
@@ -86,20 +89,29 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
     }
 
     suspend fun refresh() {
-        mutex.withLock { mutableState.value = mutableState.value.copy(loading = true, error = null) }
+        val generation = mutex.withLock {
+            mutableState.value = mutableState.value.copy(loading = true, error = null)
+            ++refreshGeneration
+        }
         try {
             val library = source.loadLibrary()
             require(library.accountId.isNotBlank()) { "The Academy did not identify your account. Please sign in again." }
             mutex.withLock {
+                if (generation != refreshGeneration) throw CancellationException("The account changed during refresh.")
                 val switching = accountId != library.accountId
+                val local = if (switching) loadLocal(library.accountId) else mutableState.value.local
+                val contents = if (switching) loadContents(library.accountId) else mutableState.value.contents
+                dao.putAll(StoredDocument("activeAccount", library.accountId), StoredDocument("${library.accountId}:library", json.encodeToString(library)))
                 accountId = library.accountId
-                val local = if (switching) loadLocal(accountId) else mutableState.value.local
-                val contents = if (switching) loadContents(accountId) else mutableState.value.contents
-                dao.putAll(StoredDocument("activeAccount", accountId), StoredDocument("$accountId:library", json.encodeToString(library)))
                 mutableState.value = AppState(library, contents, local, signedIn = true, initialised = true)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            mutex.withLock { mutableState.value = mutableState.value.copy(loading = false, error = e.message ?: "Could not refresh courses. Try again.") }
+            mutex.withLock {
+                if (generation != refreshGeneration) throw CancellationException("The account changed during refresh.")
+                mutableState.value = mutableState.value.copy(loading = false, error = e.message ?: "Could not refresh courses. Try again.")
+            }
             throw e
         }
     }
@@ -128,6 +140,16 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
         mutableState.value = state.value.copy(local = local)
     }
 
+    suspend fun recoverRecordings() = mutex.withLock {
+        check(state.value.signedIn && accountId.isNotBlank()) { "Sign in to recover your recordings." }
+        val pending = withContext(Dispatchers.IO) { recordingJournal.pending(accountId) }
+        if (pending.isEmpty()) return@withLock
+        val local = state.value.local.copy(recordings = (state.value.local.recordings + pending).distinctBy { it.id })
+        persistLocal(accountId, state.value.local, local)
+        mutableState.value = state.value.copy(local = local)
+        withContext(Dispatchers.IO) { pending.forEach(recordingJournal::clear) }
+    }
+
     suspend fun selectLesson(id: Long) = updateLocal { it.copy(lastLessonId = id, recentLessonIds = (listOf(id) + it.recentLessonIds).distinct().take(30)) }
     suspend fun completeLesson(id: Long) = updateLocal { it.copy(completedIds = it.completedIds + id, lastLessonId = id) }
     suspend fun savePosition(id: Long, position: Long) = updateLocal { it.copy(positions = it.positions + (id to position.coerceAtLeast(0))) }
@@ -136,6 +158,7 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
     fun close() = database.close()
 
     suspend fun signOut(removeDownloads: Boolean) = mutex.withLock {
+        ++refreshGeneration
         if (removeDownloads) {
             withContext(Dispatchers.IO) { state.value.local.assets.values.forEach { File(it.path).delete() } }
             val local = state.value.local.copy(assets = emptyMap(), downloads = emptyList())
@@ -150,11 +173,14 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
         val local = dao.get("$account:local")?.let { json.decodeFromString<LocalState>(it) } ?: LocalState()
         val rows = dao.assets(account).associate { it.id to json.decodeFromString<LocalAsset>(it.value) }
         val assets = local.assets + rows
-        if (local.assets.isNotEmpty()) {
-            dao.saveLocal(StoredDocument("$account:local", json.encodeToString(local.copy(assets = emptyMap()))),
+        val pending = recordingJournal.pending(account)
+        val recovered = local.copy(recordings = (local.recordings + pending).distinctBy { it.id })
+        if (local.assets.isNotEmpty() || pending.isNotEmpty()) {
+            dao.saveLocal(StoredDocument("$account:local", json.encodeToString(recovered.copy(assets = emptyMap()))),
                 local.assets.values.filter { it.id !in rows }.map { StoredAsset(account, it.id, json.encodeToString(it)) }, account, emptyList())
+            pending.forEach(recordingJournal::clear)
         }
-        local.copy(assets = assets)
+        recovered.copy(assets = assets)
     }
 
     private suspend fun loadContents(account: String): Map<Long, LessonContent> = withContext(Dispatchers.IO) {

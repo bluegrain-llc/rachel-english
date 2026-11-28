@@ -106,6 +106,11 @@ class HttpAssetTransfer(
                 if (asset.kind != AssetKind.IMAGE && mediaType.contains("text/html")) {
                     throw IOException("The file server returned a web page instead of learning media.")
                 }
+                if (!append) {
+                    // Invalidate the old byte identity and reclaim its space before any suspension.
+                    if (metadata.exists() && !metadata.delete()) throw IOException("Could not reset download metadata.")
+                    FileOutputStream(part).use { it.fd.sync() }
+                }
                 checkCapacity(expectedTotal?.let { (it - offset).coerceAtLeast(0) } ?: 0)
                 val props = Properties().apply {
                     validator?.let { setProperty("validator", it) }

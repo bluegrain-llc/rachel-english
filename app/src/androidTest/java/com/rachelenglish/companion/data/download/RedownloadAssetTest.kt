@@ -33,6 +33,28 @@ class RedownloadAssetTest {
         })
     }
 
+    @Test fun signingInResumesAuthenticationFailuresAndPreservesManualPauses() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = SyntheticSource("auth-recovery-${UUID.randomUUID()}")
+        val database = "auth-recovery-${UUID.randomUUID()}.db"
+        val repository = AcademyRepository(context, source, database)
+        try {
+            repository.initialise(); repository.refresh()
+            repository.updateLocal { it.copy(downloads = listOf(
+                DownloadTask("auth", 1, listOf(10), status = DownloadStatus.NEEDS_SIGN_IN, error = "Sign in again"),
+                DownloadTask("manual", 1, listOf(20), status = DownloadStatus.PAUSED),
+            )) }
+            CourseDownloads(context, repository).resumeAfterSignIn()
+            val tasks = repository.state.value.local.downloads.associateBy { it.id }
+            assertTrue(tasks.getValue("auth").status in setOf(DownloadStatus.QUEUED, DownloadStatus.WAITING_FOR_WIFI))
+            assertNull(tasks.getValue("auth").error)
+            assertEquals(DownloadStatus.PAUSED, tasks.getValue("manual").status)
+        } finally {
+            WorkManager.getInstance(context).cancelAllWorkByTag("academy-account-${DownloadPlanner.stableKey(source.account)}").result.get()
+            repository.close(); context.deleteDatabase(database)
+        }
+    }
+
     @Test fun automaticPreparationIsDeduplicatedAndRespectsRemovalAcrossRestart() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val source = SyntheticSource("automatic-${UUID.randomUUID()}")

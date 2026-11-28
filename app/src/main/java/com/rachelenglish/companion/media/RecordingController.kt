@@ -5,6 +5,7 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
 import com.rachelenglish.companion.data.AcademyRepository
+import com.rachelenglish.companion.data.RecordingJournal
 import com.rachelenglish.companion.domain.RecordingTake
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
-import java.security.MessageDigest
 import java.util.UUID
 
 data class RecordingState(
@@ -37,6 +37,7 @@ class RecordingController(
     private var lessonId: Long = 0
     private var phraseId: String? = null
     private var ownerAccount: String = ""
+    private val journal = RecordingJournal(context.filesDir)
 
     suspend fun start(lessonId: Long, phraseId: String?) = mutex.withLock {
         if (recorder != null) return@withLock
@@ -49,8 +50,7 @@ class RecordingController(
         this.phraseId = phraseId
         ownerAccount = repository.state.value.library.accountId
         if (ownerAccount.isBlank()) { mutableState.value = RecordingState(error = "Sign in before recording."); return@withLock }
-        val ownerHash = MessageDigest.getInstance("SHA-256").digest(ownerAccount.toByteArray()).take(12).joinToString("") { "%02x".format(it) }
-        val directory = File(context.filesDir, "recordings/$ownerHash/$lessonId").apply { mkdirs() }
+        val directory = File(journal.directory(ownerAccount), "$lessonId").apply { mkdirs() }
         val file = File(directory, "${UUID.randomUUID()}.m4a")
         val mediaRecorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
         try {
@@ -61,12 +61,13 @@ class RecordingController(
             mediaRecorder.setAudioSamplingRate(44100)
             mediaRecorder.setOutputFile(file.absolutePath)
             mediaRecorder.prepare()
+            journal.write(ownerAccount, RecordingTake(file.nameWithoutExtension, lessonId, phraseId, file.absolutePath, System.currentTimeMillis(), 0))
             mediaRecorder.start()
             recorder = mediaRecorder
             pendingFile = file
             mutableState.value = RecordingState(recording = true, startedElapsed = SystemClock.elapsedRealtime())
         } catch (error: Exception) {
-            runCatching { mediaRecorder.release() }; file.delete()
+            runCatching { mediaRecorder.release() }; file.delete(); File(file.path + ".pending.json").delete()
             mutableState.value = RecordingState(error = "Could not start the microphone. Check permission and available storage.")
         }
     }
@@ -82,11 +83,13 @@ class RecordingController(
         mutableState.value = RecordingState()
         if (!stopped || duration < 250 || file == null || !file.isFile || file.length() <= 0) {
             file?.delete()
+            file?.let { File(it.path + ".pending.json").delete() }
             if (save) mutableState.value = RecordingState(error = "The recording was too short or interrupted. Please record again.")
             return@withLock !save
         }
         if (ownerAccount != repository.state.value.library.accountId || !repository.state.value.signedIn) {
             file.delete()
+            File(file.path + ".pending.json").delete()
             mutableState.value = RecordingState(error = "Your account changed. The unfinished recording was discarded.")
             return@withLock false
         }
@@ -106,7 +109,14 @@ class RecordingController(
             return false
         }
         try {
-            withContext(NonCancellable) { repository.updateLocal { it.copy(recordings = it.recordings.filterNot { item -> item.id == take.id } + take) } }
+            withContext(NonCancellable + Dispatchers.IO) {
+                journal.write(ownerAccount, take)
+                repository.updateLocal {
+                    check(repository.state.value.signedIn && repository.state.value.library.accountId == ownerAccount) { "The recording's account changed." }
+                    it.copy(recordings = it.recordings.filterNot { item -> item.id == take.id } + take)
+                }
+                journal.clear(take)
+            }
             pendingTake = null
             mutableState.value = RecordingState()
             return true
@@ -122,6 +132,7 @@ class RecordingController(
             mutableState.value = RecordingState(error = "Could not discard this take. Please try again.", pendingSave = true)
             return false
         }
+        pendingTake?.let(journal::clear)
         pendingTake = null
         mutableState.value = RecordingState()
         return true

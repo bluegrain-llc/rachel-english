@@ -132,8 +132,7 @@ class ThinkificSource(context: Context) : AcademySource {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw SourceException("Video playback metadata is temporarily unavailable.")
                 val body = response.body ?: throw SourceException("Video playback metadata is empty.")
-                if (body.contentLength() > 2L * 1024 * 1024) throw SourceException("Unexpected video metadata response.")
-                return body.string().also { if (it.length > 2 * 1024 * 1024) throw SourceException("Unexpected video metadata response.") }
+                return body.readLimitedText(2L * 1024 * 1024)
             }
         } catch (e: SourceException) { throw e }
         catch (_: IOException) { throw SourceException("Video playback metadata could not be loaded. Open the original lesson when online.") }
@@ -169,7 +168,7 @@ class ThinkificSource(context: Context) : AcademySource {
                     if (response.code == 401 || response.code == 403)
                         throw SourceException("Your Academy session or course access could not be verified. Please sign in again.", true)
                     if (!response.isSuccessful) throw SourceException("The Academy could not load this content (HTTP ${response.code}). Please try again.")
-                    val body = response.body?.string() ?: throw SourceException("The Academy returned an empty response. Please try again.")
+                    val body = response.body?.readLimitedText(16L * 1024 * 1024) ?: throw SourceException("The Academy returned an empty response. Please try again.")
                     if (accept == "application/json" && !body.trimStart().startsWith("{"))
                         throw SourceException("Your Academy session needs to be refreshed. Please sign in again.", true)
                     return body
@@ -179,4 +178,12 @@ class ThinkificSource(context: Context) : AcademySource {
         }
         throw SourceException("The Academy sign-in redirected too many times. Please sign in again.", true)
     }
+}
+
+/** Bound wire-decoded bytes even for chunked, compressed, or misreported responses. */
+internal fun okhttp3.ResponseBody.readLimitedText(maxBytes: Long): String {
+    if (contentLength() > maxBytes) throw SourceException("The server returned an unexpectedly large content response.")
+    val input = source()
+    if (input.request(maxBytes + 1)) throw SourceException("The server returned an unexpectedly large content response.")
+    return string()
 }
