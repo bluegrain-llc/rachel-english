@@ -143,3 +143,22 @@ gh workflow run publish-site.yml --repo bluegrain-llc/rachel-english --ref main 
 A website failure leaves the signed GitHub release intact. Retry the website
 workflow after fixing the external failure. For a presentation regression, revert
 the kit changes through a PR and republish against the same latest release.
+
+## Capture website screenshots
+
+`ShowcaseCaptureTest` renders production Compose screens with original sample
+courses, an isolated database and no live account. It is skipped in ordinary CI.
+Use a dedicated emulator, then explicitly opt in:
+
+```sh
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.rachelenglish.companion.ShowcaseCaptureTest \
+  -Pandroid.testInstrumentationRunnerArguments.captureShowcase=true
+adb pull /sdcard/Android/data/com.rachelenglish.companion.debug/files/showcase /tmp/rachel-showcase
+```
+
+The PNGs show the dashboard, phrase soundboard, offline preferences and course
+removal. Review the captures, copy them to `apps/rachel-english/` in the website
+repository, then export the kit back into `site/` here. Keep the sample-data label
+and meaningful image descriptions on the page. Do not capture an enrolled user's
+profile or paid Academy materials for the public website.
