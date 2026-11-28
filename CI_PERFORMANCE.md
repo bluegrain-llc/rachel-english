@@ -104,3 +104,17 @@ These local times are distinct from hosted-run measurements.
 
 A documentation-only validation PR targets the stage 3 branch before it merges
 to main, exercising the website-only route independently of the full-suite PR.
+
+## Hosted rollout results
+
+| Stage | PR / run | Result | Total | Build job | Device job | Website job |
+| --- | --- | --- | --- | --- | --- | --- |
+| Parallel website | [#4](https://github.com/bluegrain-llc/rachel-english/pull/4) / [46191343887](https://github.com/bluegrain-llc/rachel-english/actions/runs/46191343887) | All checks passed; merged | 5m49s | 2m49s | 5m46s | 1m22s |
+| Gradle cache, cold | [#5](https://github.com/bluegrain-llc/rachel-english/pull/5) / [46191644964](https://github.com/bluegrain-llc/rachel-english/actions/runs/46191644964) | All checks passed without a saved cache; merged | 6m34s | 4m46s | 6m31s | 1m16s |
+| Documentation-only route | [#6](https://github.com/bluegrain-llc/rachel-english/pull/6) / [46191747573](https://github.com/bluegrain-llc/rachel-english/actions/runs/46191747573) | Website/tooling and aggregate gate passed; merged into stage 3 | 1m31s | Skipped | Skipped | 1m20s |
+
+The documentation-only run exercised the full Python suite and signed-APK site
+verification plus all four Chromium widths. Its 1m31s total is about 69–77% below
+the historical full-suite totals; the work selected is different by design.
+Stage 1 alone leaves emulator work unchanged, so its total still varies with the
+hosted runner. No app release was published during these benchmarks.
