@@ -63,3 +63,32 @@ with no fallback keys. Its first cache entry cannot gain new task outputs, and
 a build-script change produces a cold cache. Stage 2 uses the pinned open-source
 Actions restore/save actions and leaves setup-gradle responsible for wrapper
 validation and build reporting with its external-cache mode.
+
+## Check selection
+
+`Website and release tooling` always runs, including all Python tests, signed-APK
+verification, the four browser viewports and preview/report uploads. Android
+build/unit/lint and Android 36 device jobs run when any changed path falls outside
+this explicit allowlist:
+
+- `site/` and `site-tests/`;
+- `scripts/site.py` and `scripts/tests/test_site.py`;
+- the existing top-level documentation files listed in `scripts/ci.py`.
+
+Version metadata, release notes, Gradle inputs, app code/tests, CI workflows,
+selection logic and unknown paths run all checks. PRs compare their full branch
+diff from the merge base; pushes compare the before/after commits. Deletions and
+both sides of renames count. Empty diffs or unavailable/invalid commits run all
+checks. Manual runs and reusable workflow calls default to full validation.
+
+The `CI checks` job always evaluates the selected jobs and fails on an unsuccessful
+scope/website job, a failed or cancelled Android job, or an invalid selection.
+Only an explicit website/documentation-only selection permits skipped Android
+jobs. Use this aggregate check if required-check protection is configured later.
+Release signing still depends on successful completion of the reusable workflow.
+
+For manual full-suite verification:
+
+```sh
+gh workflow run checks.yml --repo bluegrain-llc/rachel-english --ref main
+```
