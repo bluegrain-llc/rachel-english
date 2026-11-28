@@ -1,0 +1,44 @@
+[
+  {
+    "name": "com.rachelenglish.companion.data.download.AssetIntegrityTest",
+    "tests": 3,
+    "failures": 0,
+    "errors": 0
+  },
+  {
+    "name": "com.rachelenglish.companion.data.download.DownloadPlannerTest",
+    "tests": 14,
+    "failures": 0,
+    "errors": 0
+  },
+  {
+    "name": "com.rachelenglish.companion.data.download.HttpAssetTransferTest",
+    "tests": 12,
+    "failures": 0,
+    "errors": 0
+  },
+  {
+    "name": "com.rachelenglish.companion.data.source.ThinkificParserTest",
+    "tests": 16,
+    "failures": 0,
+    "errors": 0
+  },
+  {
+    "name": "com.rachelenglish.companion.data.source.WistiaVideoResolverTest",
+    "tests": 7,
+    "failures": 0,
+    "errors": 0
+  },
+  {
+    "name": "com.rachelenglish.companion.ui.lesson.LessonTextTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0
+  },
+  {
+    "name": "com.rachelenglish.companion.ui.lesson.QuizLogicTest",
+    "tests": 4,
+    "failures": 0,
+    "errors": 0
+  }
+]

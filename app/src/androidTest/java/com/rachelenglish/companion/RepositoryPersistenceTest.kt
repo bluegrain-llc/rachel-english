@@ -1,0 +1,140 @@
+package com.rachelenglish.companion
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.rachelenglish.companion.data.AcademyRepository
+import com.rachelenglish.companion.data.source.AcademySource
+import com.rachelenglish.companion.domain.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+import android.database.sqlite.SQLiteDatabase
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+@RunWith(AndroidJUnit4::class)
+class RepositoryPersistenceTest {
+    private class FakeSource(var account: String = "student-a") : AcademySource {
+        override fun hasSession() = true
+        override suspend fun loadLibrary() = Library(account, "Test student", listOf(Course(1, "synthetic", "Synthetic course", chapters = listOf(Chapter(10, "Part 1", 0)), lessons = listOf(Lesson(100, 200, 1, 10, "Synthetic lesson", LessonType.TEXT, 0, "100-synthetic", "https://example.com/lesson")), remoteCompletedIds = setOf(101))), updatedAt = 1)
+        override suspend fun loadContent(lesson: Lesson) = LessonContent(lesson.id, html = "<p>Synthetic fixture</p>")
+    }
+
+    @Test fun localStudySurvivesRestartRefreshAndSignOutButIsIsolatedByAccount() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "repository-${UUID.randomUUID()}.db"
+        val source = FakeSource()
+        var repository = AcademyRepository(context, source, name)
+        try {
+            repository.initialise(); repository.refresh(); repository.contentFor(100)
+            repository.completeLesson(100); repository.savePosition(100, 3210)
+            repository.updateLocal { it.copy(quizAttempts = listOf(QuizAttempt("attempt", 100, answers = mapOf(7L to listOf(9L)), confirmed = setOf(7), questionIndex = 1)), wifiOnly = false) }
+            repository.close()
+            repository = AcademyRepository(context, source, name)
+            repository.initialise()
+            assertTrue(repository.state.value.signedIn)
+            assertTrue(100L in repository.state.value.local.completedIds)
+            assertEquals(3210L, repository.state.value.local.positions[100])
+            assertEquals(listOf(9L), repository.state.value.local.quizAttempts.single().answers[7])
+            assertEquals("<p>Synthetic fixture</p>", repository.state.value.contents[100]?.html)
+            repository.refresh()
+            assertTrue(100L in repository.state.value.local.completedIds)
+            repository.signOut(false)
+            assertFalse(repository.state.value.signedIn)
+            source.account = "student-b"; repository.refresh()
+            assertTrue(repository.state.value.local.completedIds.isEmpty())
+            assertTrue(repository.state.value.contents.isEmpty())
+            source.account = "student-a"; repository.refresh()
+            assertTrue(100L in repository.state.value.local.completedIds)
+            assertFalse(repository.state.value.local.wifiOnly)
+        } finally { repository.close(); context.deleteDatabase(name) }
+    }
+
+    @Test fun removingDownloadedMaterialsPreservesRecordingsAndLearningHistory() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "repository-${UUID.randomUUID()}.db"
+        val source = FakeSource()
+        val repository = AcademyRepository(context, source, name)
+        val asset = File(context.cacheDir, "asset-${UUID.randomUUID()}").apply { writeText("synthetic asset") }
+        val take = File(context.cacheDir, "take-${UUID.randomUUID()}").apply { writeText("synthetic take") }
+        try {
+            repository.initialise(); repository.refresh(); repository.completeLesson(100)
+            repository.updateLocal { it.copy(assets = mapOf("asset" to LocalAsset("asset", "https://example.com/a", asset.path, asset.length())), recordings = listOf(RecordingTake("take",100,path=take.path,createdAt=1,durationMillis=1000))) }
+            repository.signOut(true)
+            assertFalse(asset.exists()); assertTrue(take.exists())
+            repository.refresh()
+            assertTrue(repository.state.value.local.assets.isEmpty())
+            assertTrue(100L in repository.state.value.local.completedIds)
+            assertEquals(take.path, repository.state.value.local.recordings.single().path)
+        } finally { repository.close(); context.deleteDatabase(name); asset.delete(); take.delete() }
+    }
+
+    @Test fun legacyDocumentDatabaseMigratesOfflineContentAndAssetsWithoutLosingStudyWork() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "repository-${UUID.randomUUID()}.db"
+        val source = FakeSource()
+        val file = File(context.cacheDir, "legacy-${UUID.randomUUID()}").apply { writeText("synthetic legacy asset") }
+        val asset = LocalAsset("legacy", "https://example.com/legacy", file.path, file.length())
+        val local = LocalState(completedIds = setOf(100), positions = mapOf(100L to 42L), assets = mapOf(asset.id to asset))
+        val databasePath = context.getDatabasePath(name).also { it.parentFile?.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(databasePath, null).use { db ->
+            db.execSQL("CREATE TABLE documents (`key` TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL)")
+            mapOf("activeAccount" to "student-a", "student-a:library" to Json.encodeToString(source.loadLibrary()), "student-a:local" to Json.encodeToString(local), "student-a:contents" to Json.encodeToString(mapOf(100L to LessonContent(100, html = "<p>Offline legacy text</p>")))).forEach { (key, value) -> db.execSQL("INSERT INTO documents (`key`,value) VALUES (?,?)", arrayOf(key,value)) }
+            db.version = 1
+        }
+        val repository = AcademyRepository(context, source, name)
+        try {
+            repository.initialise()
+            assertTrue(repository.state.value.signedIn)
+            assertTrue(100L in repository.state.value.local.completedIds)
+            assertEquals(42L, repository.state.value.local.positions[100])
+            assertEquals(file.path, repository.localFile(asset.url)?.path)
+            assertEquals("<p>Offline legacy text</p>", repository.state.value.contents[100]?.html)
+            SQLiteDatabase.openDatabase(databasePath.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                db.rawQuery("SELECT count(*) FROM account_assets", null).use { it.moveToFirst(); assertEquals(1,it.getInt(0)) }
+                db.rawQuery("SELECT count(*) FROM lesson_contents", null).use { it.moveToFirst(); assertEquals(1,it.getInt(0)) }
+            }
+        } finally { repository.close(); context.deleteDatabase(name); file.delete() }
+    }
+
+    @Test fun frequentPlaybackProgressDoesNotRewriteTheOfflineAssetLibrary() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "repository-${UUID.randomUUID()}.db"
+        val repository = AcademyRepository(context, FakeSource(), name)
+        try {
+            repository.initialise(); repository.refresh()
+            repository.updateLocal { it.copy(assets = (1..1000).associate { n -> "asset-$n" to LocalAsset("asset-$n", "https://example.com/$n", "synthetic-$n", n.toLong()) }) }
+            SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                db.execSQL("CREATE TABLE test_asset_writes (count INTEGER NOT NULL)")
+                db.execSQL("INSERT INTO test_asset_writes VALUES (0)")
+                db.execSQL("CREATE TRIGGER record_asset_write AFTER INSERT ON account_assets BEGIN UPDATE test_asset_writes SET count=count+1; END")
+                repeat(20) { repository.savePosition(100, it.toLong()) }
+                db.rawQuery("SELECT count FROM test_asset_writes", null).use { it.moveToFirst(); assertEquals(0,it.getInt(0)) }
+                repository.updateLocal { local -> local.copy(assets = local.assets + ("asset-1" to local.assets.getValue("asset-1").copy(bytes = 200))) }
+                db.rawQuery("SELECT count FROM test_asset_writes", null).use { it.moveToFirst(); assertEquals(1,it.getInt(0)) }
+            }
+        } finally { repository.close(); context.deleteDatabase(name) }
+    }
+    @Test fun fullLibraryLargerThanAndroidCursorWindowSurvivesColdStart() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "large-library-${UUID.randomUUID()}.db"
+        val lessons = (1L..7004L).map { id -> Lesson(id, id + 10000, 1, 10, "Lesson $id 🗣 " + "Synthetic pronunciation practice. ".repeat(8), LessonType.TEXT, id.toInt(), "$id-synthetic", "https://example.com/lessons/$id") }
+        val library = Library("large-student", "Synthetic student", listOf(Course(1, "large", "Large course", chapters = listOf(Chapter(10, "Lessons", 0)), lessons = lessons)))
+        assertTrue(Json.encodeToString(library).toByteArray().size > 2 * 1024 * 1024)
+        val source = object : AcademySource by FakeSource() { override suspend fun loadLibrary() = library }
+        var repository = AcademyRepository(context, source, name)
+        try {
+            repository.initialise(); repository.refresh(); repository.savePosition(7004, 1234)
+            repository.close()
+            repository = AcademyRepository(context, source, name)
+            repository.initialise()
+            assertTrue(repository.state.value.signedIn)
+            assertEquals(library, repository.state.value.library)
+            assertEquals(1234L, repository.state.value.local.positions[7004])
+        } finally { repository.close(); context.deleteDatabase(name) }
+    }
+
+}

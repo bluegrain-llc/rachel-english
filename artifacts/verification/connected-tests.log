@@ -1,0 +1,22 @@
+
+com.rachelenglish.companion.data.source.ConnectedAcademyTest:
+Library imported: 44 courses, 7004 lessons; native video resolved; 1 timed caption tracks.
+.
+Selected real section: QUEUED, 0 bytes saved.
+
+Real WorkManager transfer paused at 25077 bytes; state persisted and progress remained stable. Resuming.
+
+Selected real section: DOWNLOADING, 1014396 bytes saved.
+
+Selected real section: DOWNLOADING, 52212774 bytes saved.
+
+Selected real section: DOWNLOADING, 78507237 bytes saved.
+
+Real section ready: 9 section lessons plus 1 soundboard, 76 required assets, 78620614 bytes. Private cold-start marker saved.
+.
+
+Time: 51.364
+
+OK (3 tests)
+
+

@@ -1,0 +1,162 @@
+package com.rachelenglish.companion.ui.library
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.rachelenglish.companion.domain.AppState
+import com.rachelenglish.companion.ui.components.*
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun AccountScreen(
+    state: AppState,
+    onWifiOnly: (Boolean) -> Unit,
+    onStorageLimit: (Long) -> Unit,
+    onRefresh: () -> Unit,
+    onSignOut: (Boolean) -> Unit,
+    onWebsite: (String) -> Unit,
+    onDownloads: (() -> Unit)? = null,
+    onSignIn: (() -> Unit)? = null,
+    onAutomaticDownloads: (Boolean) -> Unit = {},
+    onDownloadVideos: (Boolean) -> Unit = {},
+) {
+    var showStorage by rememberSaveable { mutableStateOf(false) }
+    var showSignOut by rememberSaveable { mutableStateOf(false) }
+    var removeDownloads by rememberSaveable { mutableStateOf(false) }
+    val usedBytes = state.local.assets.values.sumOf { it.bytes }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        item("heading") { SectionTitle("Settings & Help") }
+        item("account") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Academy account", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                if (state.library.name.isNotBlank()) Text(state.library.name, style = MaterialTheme.typography.bodyLarge)
+                Text("Your courses come from your enrolled Academy account.", style = MaterialTheme.typography.bodyMedium)
+                ExternalAction("My Account", onClick = { onWebsite("https://www.rachelsenglishacademy.com/account") }, modifier = Modifier.fillMaxWidth())
+                ExternalAction("Your Subscription", onClick = { onWebsite("https://www.rachelsenglishacademy.com/account/billing") }, modifier = Modifier.fillMaxWidth())
+                ExternalAction("Open Academy website", onClick = { onWebsite("https://www.rachelsenglishacademy.com/enrollments") }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+        item("divider-one") { HorizontalDivider() }
+        item("downloads") {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("Offline courses", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                DownloadPreference(
+                    "Save courses automatically", "Courses you open are saved in the background for offline study.",
+                    state.local.automaticDownloads, onAutomaticDownloads,
+                )
+                DownloadPreference(
+                    "Include videos", "Save available videos with future downloads. Existing files are kept when this is turned off.",
+                    state.local.downloadVideos, onDownloadVideos,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Wi-Fi only", style = MaterialTheme.typography.titleMedium)
+                        Text("Download on unmetered networks. You can allow mobile data for an individual download.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = state.local.wifiOnly, onCheckedChange = onWifiOnly, modifier = Modifier.semantics { contentDescription = "Wi-Fi only downloads" })
+                }
+                OutlinedButton(onClick = { showStorage = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Download storage limit: ${formatBytes(state.local.storageLimitBytes)}")
+                }
+                Text("${formatBytes(usedBytes)} of downloaded assets stored. Recordings and study history are kept separately.", style = MaterialTheme.typography.bodySmall)
+                if (onDownloads != null) TextButton(onClick = onDownloads) { Text("Manage offline courses") }
+            }
+        }
+        item("divider-two") { HorizontalDivider() }
+        item("library") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Library and progress", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                if (state.library.updatedAt > 0) Text("Last refreshed: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(state.library.updatedAt))}", style = MaterialTheme.typography.bodySmall)
+                Text("Your practice results and new study completions are saved on this device. Academy sync unavailable.", style = MaterialTheme.typography.bodyMedium)
+                if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onRefresh, enabled = !state.loading) { Text("Refresh library") }
+                    if (onSignIn != null) TextButton(onClick = onSignIn) { Text("Sign in again") }
+                }
+            }
+        }
+        item("divider-three") { HorizontalDivider() }
+        item("support") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Academy support", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                Text("Questions about your courses or membership? Contact the Academy team.", style = MaterialTheme.typography.bodyMedium)
+                ExternalAction("Contact Academy support", onClick = { onWebsite("mailto:REA@RachelsEnglish.com") }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+        item("sign-out") { OutlinedButton(onClick = { showSignOut = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Sign out") } }
+    }
+    if (showStorage) {
+        var entered by rememberSaveable(state.local.storageLimitBytes) { mutableStateOf((state.local.storageLimitBytes / GIB).toString()) }
+        val amount = entered.toLongOrNull()
+        val bytes = amount?.takeIf { it > 0 && it <= Long.MAX_VALUE / GIB }?.times(GIB)
+        val belowUsage = bytes != null && bytes < usedBytes
+        AlertDialog(
+            onDismissRequest = { showStorage = false },
+            title = { Text("Download storage limit") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Set the maximum space for downloaded materials. Existing material is never deleted automatically.")
+                    OutlinedTextField(
+                        value = entered,
+                        onValueChange = { entered = it.filter(Char::isDigit).take(10) },
+                        label = { Text("Limit in whole GiB") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        isError = bytes == null || belowUsage,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (belowUsage) {
+                        Text("Downloaded assets already use ${formatBytes(usedBytes)}. Remove materials before choosing a lower limit.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        if (onDownloads != null) TextButton(onClick = { showStorage = false; onDownloads() }) { Text("Manage offline courses") }
+                    } else if (bytes == null) Text("Enter a positive whole number.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { bytes?.let(onStorageLimit); showStorage = false }, enabled = bytes != null && !belowUsage) { Text("Apply limit") } },
+            dismissButton = { TextButton(onClick = { showStorage = false }) { Text("Cancel") } },
+        )
+    }
+    if (showSignOut) AlertDialog(
+        onDismissRequest = { showSignOut = false },
+        title = { Text("Sign out of the Academy?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Your session will be cleared. Retained course materials, recordings, and study history stay private to this account and become available when you sign in again.")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = removeDownloads, onCheckedChange = { removeDownloads = it }, modifier = Modifier.semantics { contentDescription = "Also remove downloaded course materials" })
+                    Text("Also remove downloaded course materials", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                }
+                Text("Recordings and study history will be kept.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = { showSignOut = false; onSignOut(removeDownloads) }) { Text("Sign out") } },
+        dismissButton = { TextButton(onClick = { showSignOut = false }) { Text("Stay signed in") } },
+    )
+}
+
+private const val GIB = 1024L * 1024 * 1024
+
+@Composable
+private fun DownloadPreference(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(description, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.semantics { contentDescription = title })
+    }
+}

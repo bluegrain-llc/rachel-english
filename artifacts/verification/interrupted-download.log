@@ -1,0 +1,3 @@
+Force-stopped real replacement transfer with nonzero partial bytes: 40960 after 1.0 seconds
+Cold-launched app for persisted WorkManager/reconciliation recovery.
+After cold launch, both affected selections returned to Ready, 75.0 MiB unique materials stored, and no partial files remained.

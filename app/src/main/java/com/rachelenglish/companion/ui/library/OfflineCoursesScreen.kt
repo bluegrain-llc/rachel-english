@@ -1,0 +1,93 @@
+package com.rachelenglish.companion.ui.library
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.rachelenglish.companion.data.download.DownloadPlanner
+import com.rachelenglish.companion.domain.*
+import com.rachelenglish.companion.ui.components.SectionTitle
+import com.rachelenglish.companion.ui.components.formatBytes
+
+/** Course-level controls live in settings; individual transfer and repair controls are in Details. */
+@Composable
+fun OfflineCoursesScreen(
+    state: AppState,
+    onSave: (Long) -> Unit,
+    onRemove: (Long) -> Unit,
+    onDetails: (Long) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var removeCourseId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val tasksByCourse = state.local.downloads.groupBy { it.courseId }
+    val courses = state.library.courses + tasksByCourse.keys.filter { state.course(it) == null }
+        .map { Course(it, "", "Previously saved course") }
+    val matching = courses.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item("heading") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionTitle("Offline courses")
+                Text("${formatBytes(state.local.assets.values.sumOf { it.bytes })} used of ${formatBytes(state.local.storageLimitBytes)}", style = MaterialTheme.typography.bodySmall)
+                Text("Remove courses to free space, or save a course before you travel. Removed courses stay off this device until you save them again.", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        item("search") {
+            OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
+                label = { Text("Search offline courses") }, modifier = Modifier.fillMaxWidth())
+        }
+        if (matching.isEmpty()) item("empty") { Text(if (courses.isEmpty()) "Refresh your library to find your courses." else "No courses match your search.") }
+        listOf(true, false).forEach { saved ->
+            val group = matching.filter { tasksByCourse[it.id].orEmpty().isNotEmpty() == saved }
+            if (group.isNotEmpty()) {
+                item("group-$saved") { Text(if (saved) "On this device" else "Other courses", style = MaterialTheme.typography.titleMedium) }
+                items(group, key = { it.id }) { course ->
+                    val tasks = tasksByCourse[course.id].orEmpty()
+                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(course.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                            val summary = when {
+                                tasks.any { it.status in setOf(DownloadStatus.FAILED, DownloadStatus.NEEDS_SIGN_IN) || !it.error.isNullOrBlank() } -> "Needs attention · View details"
+                                tasks.any { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED } -> "Saving in the background"
+                                tasks.any { it.status == DownloadStatus.WAITING_FOR_WIFI } -> "Waiting for Wi-Fi"
+                                tasks.any { it.status == DownloadStatus.PAUSED } -> "Saving paused"
+                                tasks.isNotEmpty() -> "${tasks.flatMap { it.lessonIds }.distinct().size} lessons · Materials saved"
+                                course.id in state.local.excludedDownloadCourseIds -> "Not saved · Automatic saving excluded"
+                                state.local.automaticDownloads -> "Saves when you open this course"
+                                else -> "Not saved on this device"
+                            }
+                            Text(summary, style = MaterialTheme.typography.bodySmall)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (state.course(course.id) != null && DownloadPlanner.unscheduledLessons(course, state, state.local.downloadVideos).isNotEmpty()) {
+                                    OutlinedButton(onClick = { onSave(course.id) }) { Text("Save offline") }
+                                }
+                                if (tasks.isNotEmpty()) {
+                                    TextButton(onClick = { onDetails(course.id) }) { Text("Details") }
+                                    TextButton(onClick = { removeCourseId = course.id }) { Text("Remove from device") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    removeCourseId?.let { id ->
+        val remaining = state.local.downloads.filterNot { it.courseId == id }
+        val retained = DownloadPlanner.retainedAssets(state, remaining)
+        val reclaimable = state.local.assets.filterKeys { it !in retained }.values.sumOf { it.bytes }
+        AlertDialog(
+            onDismissRequest = { removeCourseId = null },
+            title = { Text("Remove course from this device?") },
+            text = { Text("${state.course(id)?.title ?: "This course"} will no longer be saved automatically. This can free ${formatBytes(reclaimable)}. Shared files, recordings, and study progress are kept. You can still study online or save it again here.") },
+            confirmButton = { TextButton(onClick = { removeCourseId = null; onRemove(id) }) { Text("Remove course") } },
+            dismissButton = { TextButton(onClick = { removeCourseId = null }) { Text("Keep course") } },
+        )
+    }
+}

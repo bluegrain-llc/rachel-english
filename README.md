@@ -1,0 +1,55 @@
+# Rachel English for Android
+
+An unofficial Android companion for Rachel’s English Academy. Sign in using the Academy’s own page, browse enrolled courses in the familiar Dashboard / Essentials / Daily Plan / All Courses structure, and quietly save courses you open for offline study.
+
+The app supports ordinary native video and timed captions, lesson audio, teaching text/images, normal/slow soundboards, microphone recordings, and supported multiple-choice practice. Downloaded material and study history are private to the device and account. Local completion and quiz scores do not update official Academy progress. Community, live events, external forms, and unsupported embeds open their original online pages.
+
+## Install
+
+Download the APK from [the latest public release](https://github.com/bluegrain-llc/rachel-english/releases/latest). Android 8.0 or later is required. Allow installation from the app used to open the APK, install, then sign in. Credentials are entered on the first-party Academy page; the app does not store your password or ship with an account session.
+
+Open a course or lesson and its available course materials are saved in the background, including supported videos. Automatic saving defaults to Wi-Fi only and a 5 GiB storage limit. There are no download dialogs or progress-page redirects during study.
+
+In **Settings & Help**, configure automatic saving, video inclusion for future downloads, Wi-Fi/mobile data, and the storage limit. **Manage offline courses** lets you save a course before travelling or remove all of its offline selections with confirmation. Removed courses stay excluded from automatic saving until you explicitly save them again. **Details** contains transfer progress, pause/resume, retry, and file repair. Turning off automatic saving pauses its active downloads; turning it back on resumes only those paused by that setting. Existing manually paused work stays paused. Recordings and study progress are kept when removing a course.
+
+Once saving finishes, supported content works after restarting without internet. Android may show a silent notification while transfers run. Recording needs microphone permission.
+
+Original videos or third-party activities without a supported offline source retain an **Open original lesson** action. A materials-only download is labelled separately from downloaded video/audio.
+
+## Build and verify
+
+Requires JDK 17 and Android SDK 36. Set `sdk.dir` in your untracked `local.properties`, or configure `ANDROID_HOME`.
+
+```sh
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
+./gradlew :app:connectedDebugAndroidTest
+```
+
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. Device tests use synthetic content and independent test databases. Live-account tests are opt-in and skipped by default; no credentials or paid content fixtures are checked into this project.
+
+After signing into an emulator, a real-account download check can be run with:
+
+```sh
+adb shell am instrument -w \
+  -e class com.rachelenglish.companion.data.source.ConnectedAcademyTest \
+  -e connected true \
+  com.rachelenglish.companion.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Then force-stop the app, disable actual device networking, and run the same command with `-e offline true` instead of `-e connected true`. Restore networking afterward. The online check downloads a real section and writes an app-private marker; the offline check validates that persisted package and decodes/plays actual local video, audio, captions, and normal/slow clips. These checks do not submit official quizzes or complete lessons.
+
+## Releases
+
+See [the release process](RELEASE.md) for versioning, CI, signing, publication, and recovery. Release builds install separately from development builds.
+
+## Design and implementation
+
+- [Design description](DESIGN.md)
+- [Screen and interaction plan](UI_PLAN.md)
+- [Implementation plan](IMPLEMENTATION_PLAN.md)
+- [Agent ownership](AGENT_PLAN.md)
+- [Source capabilities](SOURCE_CAPABILITIES.md)
+- [Control audit](UI_CONTROL_AUDIT.md)
+- [Executed acceptance checks](ACCEPTANCE.md)
+
+The source adapter uses observed Academy course-player interfaces, which can change. Authentication errors retain existing offline material and provide sign-in recovery. The project includes bundled open-source font licences under `app/src/main/res/raw/`.

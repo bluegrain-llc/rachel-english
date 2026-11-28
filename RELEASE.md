@@ -1,0 +1,105 @@
+# Android releases
+
+The public app and source live at https://github.com/bluegrain-llc/rachel-english.
+Install the APK from [the latest release](https://github.com/bluegrain-llc/rachel-english/releases/latest).
+Each stable version has an immutable Git tag, reviewed release notes, a signed APK,
+a signed AAB, SHA-256 checksums, and a source/signing manifest. Google Play is not
+configured; GitHub is the current distribution channel.
+
+## Prepare a version
+
+1. Update `version.properties`: increment `versionCode` for every release and choose
+   a new stable `versionName` using `MAJOR.MINOR.PATCH`. Never reuse a published
+   version or tag. Leave `signingCertificateSha256` unchanged.
+2. Write `releases/v<VERSION>.md` with changes, requirements, and migration notes.
+3. Run the checks below, commit the source, and push `main`. Wait for Android checks.
+4. Tag that exact commit and push the tag:
+
+```sh
+git tag -a v0.2.0 -m 'Rachel English 0.2.0'
+git push origin v0.2.0
+```
+
+The tag workflow runs the unit/lint/build checks and Android 36 emulator tests.
+Only after every check passes does its signing job receive the signing secrets.
+The release APK is checked for package ID, version, non-debuggability, and the
+pinned certificate. The bundle's signer is checked too. Publication creates a
+draft, uploads all four files, downloads them to verify the bytes, and then makes
+the release public. Existing published versions cannot be overwritten.
+
+## Local checks and signed build
+
+Use JDK 17 and Android SDK 36 with build-tools 36.0.0:
+
+```sh
+python3 -m unittest discover -s scripts/tests -v
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest
+python3 scripts/release.py build --tag v0.2.0 --signing-config /private/path/signing.json
+```
+
+The last command also runs release lint. Files appear under `dist/v0.2.0/`.
+Signing data stays outside the repository. The private JSON file contains:
+
+```json
+{
+  "ANDROID_KEYSTORE_PATH": "/private/path/release.p12",
+  "ANDROID_KEYSTORE_PASSWORD": "secret reference resolved locally",
+  "ANDROID_KEY_ALIAS": "rachel-english-release",
+  "ANDROID_KEY_PASSWORD": "secret reference resolved locally"
+}
+```
+
+Alternatively, set the four environment variables. Gradle fails closed if release
+signing is missing. Debug builds need no release credentials and install as
+`com.rachelenglish.companion.debug`, separately from the release app.
+
+## Signing custody
+
+The initial key and private configuration are stored on the release maintainer's
+machine under `~/.local/share/rachel-english-release/`, restricted to its owner.
+Keep an encrypted offline backup of that directory in a maintainer-controlled
+password vault or backup service. Losing the key prevents compatible app updates.
+Neither the key, passwords nor that private JSON belongs in Git, release assets,
+website content, logs, or CI artifacts.
+
+The GitHub repository has these Actions secrets:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Base64 bytes of the dedicated PKCS12 release keystore |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | Release alias |
+| `ANDROID_KEY_PASSWORD` | Key password |
+
+The certificate fingerprint in `version.properties` is public and checked against
+each build. Signing jobs use an isolated temporary keystore and disable Gradle
+caching. Pull-request and ordinary branch checks never receive signing secrets.
+Actions and the Gradle distribution are pinned to verified commits/checksums.
+
+## Recovery and updates
+
+Fix failed checks on a new source commit before assigning an unpublished version.
+If a tag job stops after creating a draft, fix the external failure and rerun it
+from the same tag. A manual recovery run must select that tag as the workflow ref:
+
+```sh
+gh workflow run release.yml --repo bluegrain-llc/rachel-english --ref v0.2.0 -f tag=v0.2.0
+```
+
+Draft assets can be replaced during recovery. Public release assets are immutable
+under the release tool; corrections require a new version. Install a newer signed
+APK over the old release to preserve account-local downloads and study history.
+For a regression, publish a forward version containing a revert; do not retag or
+force a downgrade. The first dedicated-key release cannot replace old debug-signed
+APKs in place; see its release notes before uninstalling a debug build.
+
+When GitHub Actions is unavailable, run the same checks and signed build locally,
+push the exact tag, then explicitly publish the verified package:
+
+```sh
+python3 scripts/release.py publish --tag v0.2.0 --repo bluegrain-llc/rachel-english
+```
+
+Live-account tests remain opt-in. CI uses synthetic content and never signs in to
+an Academy account or bundles paid lesson data.
