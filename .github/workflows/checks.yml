@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_call:
+    inputs:
+      full-checks:
+        description: Run Android checks regardless of changed paths
+        type: boolean
+        default: true
   workflow_dispatch:
 
 permissions:
@@ -16,8 +21,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Select check scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.scope.outputs.android }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select checks from the complete diff
+        id: scope
+        env:
+          FORCE_FULL_CHECKS: ${{ inputs.full-checks || false }}
+        run: python3 scripts/ci.py
+
   build:
     name: Build, unit tests, and lint
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -109,6 +133,8 @@ jobs:
 
   device:
     name: Android 36 device tests
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -162,3 +188,29 @@ jobs:
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
           retention-days: 14
+
+  checks:
+    name: CI checks
+    needs: [changes, build, device, website]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every selected check to pass
+        env:
+          SCOPE_RESULT: ${{ needs.changes.result }}
+          ANDROID: ${{ needs.changes.outputs.android }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          DEVICE_RESULT: ${{ needs.device.result }}
+          WEBSITE_RESULT: ${{ needs.website.result }}
+        run: |
+          test "$SCOPE_RESULT" = success
+          test "$WEBSITE_RESULT" = success
+          if [ "$ANDROID" = false ]; then
+            test "$BUILD_RESULT" = skipped
+            test "$DEVICE_RESULT" = skipped
+          else
+            test "$ANDROID" = true
+            test "$BUILD_RESULT" = success
+            test "$DEVICE_RESULT" = success
+          fi
