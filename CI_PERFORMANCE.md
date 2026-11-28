@@ -111,6 +111,7 @@ to main, exercising the website-only route independently of the full-suite PR.
 | --- | --- | --- | --- | --- | --- | --- |
 | Parallel website | [#4](https://github.com/bluegrain-llc/rachel-english/pull/4) / [46191343887](https://github.com/bluegrain-llc/rachel-english/actions/runs/46191343887) | All checks passed; merged | 5m49s | 2m49s | 5m46s | 1m22s |
 | Gradle cache, cold | [#5](https://github.com/bluegrain-llc/rachel-english/pull/5) / [46191644964](https://github.com/bluegrain-llc/rachel-english/actions/runs/46191644964) | All checks passed without a saved cache; merged | 6m34s | 4m46s | 6m31s | 1m16s |
+| Gradle cache, initial main population | [46192289597](https://github.com/bluegrain-llc/rachel-english/actions/runs/46192289597) | All checks passed; both job caches saved | 7m03s | 4m55s | 6m48s | 1m17s |
 | Documentation-only route | [#6](https://github.com/bluegrain-llc/rachel-english/pull/6) / [46191747573](https://github.com/bluegrain-llc/rachel-english/actions/runs/46191747573) | Website/tooling and aggregate gate passed; merged into stage 3 | 1m31s | Skipped | Skipped | 1m20s |
 
 The documentation-only run exercised the full Python suite and signed-APK site
@@ -118,3 +119,7 @@ verification plus all four Chromium widths. Its 1m31s total is about 69–77% be
 the historical full-suite totals; the work selected is different by design.
 Stage 1 alone leaves emulator work unchanged, so its total still varies with the
 hosted runner. No app release was published during these benchmarks.
+
+The stage 3 PR records the final full-suite warm-cache measurements and merge-run
+verification in its description. Cache transfers and queue times count toward
+those totals, and device instrumentation still executes on every selected run.
