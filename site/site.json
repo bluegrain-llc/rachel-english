@@ -1,0 +1,16 @@
+{
+  "id": "rachel-english",
+  "hostname": "rachel-english.apps.bluegrain.org",
+  "repository": "bluegrain-llc/rachel-english",
+  "signingCertificateSha256": "474501886f793a41b628c48260e48a54a1509a4189a389ecf3b989d6fcc54e0c",
+  "schemaVersion": "1.0.0",
+  "files": {
+    "index.template.html": "de0fbad3d38ea8f3abd61e1b397986702d4ae0145aaa7498112377f99336cce2",
+    "style.css": "1da2fe29b9544588f71e341d9c1c2af01cf9930843c175f3ea052d011a8f2c6e",
+    "icon.svg": "4ca955512d48f454e28dec9aefb7a076869f694753b1f7e7b9c174bbe256543a",
+    "showcase-dashboard.png": "9be190257c5d8f846365a73bb5b29ba20e6c1ae21ad66899177f3fd09fa7e9a2",
+    "showcase-practice.png": "6cd245634a6577475303a68a4d3f7a310387474e3cefc0fe88f4270279e7bfd6",
+    "showcase-settings.png": "eb779697f1c22b79259a6edeae26c1a990b06c149583956f800760f0cefc55ca",
+    "showcase-offline.png": "5a408c83694072d8d1f2215ec8d263e108fe30404065ad4b809f6e9c36ef077f"
+  }
+}

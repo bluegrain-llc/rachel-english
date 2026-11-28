@@ -103,3 +103,82 @@ python3 scripts/release.py publish --tag v0.2.0 --repo bluegrain-llc/rachel-engl
 
 Live-account tests remain opt-in. CI uses synthetic content and never signs in to
 an Academy account or bundles paid lesson data.
+
+## Download website
+
+After publishing the signed release, `release.yml` calls `publish-site.yml` in this
+public repository. The site builder downloads the published APK, verifies its
+SHA-256, tagged source, package/version, minimum SDK and pinned certificate using
+`apksigner`, then deploys only the static site to GitHub Pages. Website jobs receive
+no signing secrets. Only the latest stable release can be promoted, preventing a
+manual run from advertising an obsolete APK. Stable releases are serialized.
+
+This repository owns the complete standalone website: `site/index.template.html`
+is the editable page source, `site/style.css` is its styling, and `site/*.png`
+contains the screenshots. `scripts/site.py` verifies releases and builds the site;
+`.github/workflows/publish-site.yml` deploys it to this repository's own Pages site.
+No other repository, template export or cross-repository token is involved.
+
+Edit the website files directly here, then refresh the asset manifest and preview:
+
+```sh
+python3 scripts/site.py refresh-assets
+python3 scripts/site.py build --tag v0.2.0
+python3 -m http.server 8090 --directory dist/site
+```
+
+The asset refresher accepts only the page, stylesheet, icon and showcase PNGs;
+unexpected files are rejected. Commit the source and manifest together. The
+builder fills release placeholders only after verifying the published signed APK.
+PR checks build a downloadable `app-download-site-preview` artifact and run
+responsive browser checks from `site-tests/` in this repository. To run them locally
+against `dist/site`, install the pinned development tools and Chromium:
+
+```sh
+npm --prefix site-tests ci --ignore-scripts
+npx --prefix site-tests playwright install chromium
+npm --prefix site-tests test
+```
+
+One-time activation after merging this workflow:
+
+```sh
+gh api --method PUT repos/bluegrain-llc/rachel-english/pages -f build_type=workflow
+# Add main (branch) and v* (tag) to the github-pages environment's allowed refs.
+gh api --method POST repos/bluegrain-llc/rachel-english/environments/github-pages/deployment-branch-policies -f name=main -f type=branch
+gh api --method POST repos/bluegrain-llc/rachel-english/environments/github-pages/deployment-branch-policies -f 'name=v*' -f type=tag
+```
+
+Keep the custom hostname `rachel-english.apps.bluegrain.org`. Its DNS CNAME must
+point at `bluegrain-llc.github.io`; enable HTTPS after GitHub issues the matching
+certificate. Do not change the main Bluegrain website's Pages configuration.
+
+To deploy a website-only update or retry a failed website job, run from `main`
+with the current release tag; do not rebuild or replace the published APK:
+
+```sh
+gh workflow run publish-site.yml --repo bluegrain-llc/rachel-english --ref main -f tag=v0.2.0
+```
+
+A website failure leaves the signed GitHub release intact. Retry the website
+workflow after fixing the external failure. For a presentation regression, revert
+the kit changes through a PR and republish against the same latest release.
+
+## Capture website screenshots
+
+`ShowcaseCaptureTest` renders production Compose screens with original sample
+courses, an isolated database and no live account. It is skipped in ordinary CI.
+Use a dedicated emulator, then explicitly opt in:
+
+```sh
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.rachelenglish.companion.ShowcaseCaptureTest \
+  -Pandroid.testInstrumentationRunnerArguments.captureShowcase=true
+adb pull /sdcard/Android/data/com.rachelenglish.companion.debug/files/showcase /tmp/rachel-showcase
+```
+
+The PNGs show the dashboard, phrase soundboard, offline preferences and course
+removal. Review the captures, copy them directly into `site/` in this repository,
+then run `python3 scripts/site.py refresh-assets`. Keep the sample-data label
+and meaningful image descriptions on the page. Do not capture an enrolled user's
+profile or paid Academy materials for the public website.
