@@ -1,0 +1,18 @@
+{
+  "repository": "bluegrain-llc/rachel-english",
+  "tag": "v0.2.0",
+  "versionName": "0.2.0",
+  "versionCode": 2,
+  "sourceCommit": "f82179e3fa36cb7309054755860805719e191ce4",
+  "packageId": "com.rachelenglish.companion",
+  "minSdk": 26,
+  "signingCertificateSha256": "474501886f793a41b628c48260e48a54a1509a4189a389ecf3b989d6fcc54e0c",
+  "apk": {
+    "name": "rachel-english-0.2.0.apk",
+    "url": "https://github.com/bluegrain-llc/rachel-english/releases/download/v0.2.0/rachel-english-0.2.0.apk",
+    "sha256": "ea9c38111cf23fec11e685167d390822283e554f7bf60a78c5f633aa5ecc3b39",
+    "size": 17458851
+  },
+  "notesUrl": "https://github.com/bluegrain-llc/rachel-english/releases/tag/v0.2.0",
+  "checksumsUrl": "https://github.com/bluegrain-llc/rachel-english/releases/download/v0.2.0/SHA256SUMS"
+}
