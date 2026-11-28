@@ -40,6 +40,10 @@ adb shell am instrument -w \
 
 Then force-stop the app, disable actual device networking, and run the same command with `-e offline true` instead of `-e connected true`. Restore networking afterward. The online check downloads a real section and writes an app-private marker; the offline check validates that persisted package and decodes/plays actual local video, audio, captions, and normal/slow clips. These checks do not submit official quizzes or complete lessons.
 
+CI runs website verification alongside the Android checks and reuses cached
+Gradle task outputs. Website/documentation-only changes skip Android jobs; manual
+and release checks run the full suite. See the [CI performance plan and measurements](CI_PERFORMANCE.md).
+
 ## Releases
 
 See [the release process](RELEASE.md) for versioning, CI, signing, publication, and recovery. Release builds install separately from development builds.
