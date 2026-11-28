@@ -30,7 +30,9 @@ no state on the most recent main run, so merely adding a cache flag is insuffici
    Acceptance: all three jobs pass on the PR commit; inspect the merge run too.
 2. **Reuse Android build work.** Enable Gradle task output caching and repair
    cross-run cache reuse if needed. Only trusted main runs populate the shared
-   cache. Keep cache misses functional, emulator tests executing, and signing
+   cache; PRs restore it read-only. Use per-commit, per-job cache keys with
+   dependency-hash and job fallback prefixes so entries refresh after source
+   changes instead of retaining the first build forever. Keep cache misses functional, emulator tests executing, and signing
    builds isolated with their existing clean/no-cache verification.
    Acceptance: complete Android tests and lint pass on cold and warm hosted runs;
    logs show restored state and cached tasks; compare build and device times.
@@ -53,3 +55,11 @@ Record PR and main run links, total time, Gradle build time, emulator time and
 cache hits for each stage. Separate cold-cache costs from warm-cache results.
 Avoid emulator snapshot caching, extra shards or larger runners until these
 measurements show that their transfer, scheduling or billing cost is justified.
+
+The cache implementation follows [Gradle task caching](https://docs.gradle.org/8.13/userguide/build_cache.html)
+and [GitHub cache key matching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching).
+The pinned Gradle action's basic provider uses a dependency-only immutable key
+with no fallback keys. Its first cache entry cannot gain new task outputs, and
+a build-script change produces a cold cache. Stage 2 uses the pinned open-source
+Actions restore/save actions and leaves setup-gradle responsible for wrapper
+validation and build reporting with its external-cache mode.
