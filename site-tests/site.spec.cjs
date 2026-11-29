@@ -22,7 +22,7 @@ for (const width of [320, 390, 768, 1440]) {
     }
     await page.getByRole('link', { name: 'Configuration', exact: true }).click();
     await expect(page).toHaveURL(/#configuration$/);
-    await expect(page.getByRole('heading', { name: 'Automatic course saving' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose how courses save' })).toBeVisible();
     await expect(page.locator('#configuration .phone img')).toHaveCount(2);
     for (const screenshot of await page.locator('.phone img').all()) {
       await screenshot.scrollIntoViewIfNeeded();
@@ -30,7 +30,7 @@ for (const width of [320, 390, 768, 1440]) {
       await expect(screenshot).toHaveAttribute('alt', /.+/);
     }
     await page.getByText('What works offline?', { exact: true }).click();
-    await expect(page.getByText('Supported saved videos', { exact: false })).toBeVisible();
+    await expect(page.getByText('Your imported course list and lesson outlines', { exact: false })).toBeVisible();
     await page.getByText('Privacy and your account', { exact: true }).click();
     await expect(page.getByText('This download site has no analytics', { exact: false })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
