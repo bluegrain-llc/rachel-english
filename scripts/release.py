@@ -78,14 +78,25 @@ def verify_apk(apk, values):
     return info
 
 
-def verify_bundle(aab, values):
-    bundle_check = run("jarsigner", "-verify", str(aab), capture=True)
-    if "jar verified." not in bundle_check:
+def verify_bundle_signature(aab, values):
+    try:
+        bundle_check = run("jarsigner", "-J-Duser.language=en", "-verify", "-strict", str(aab), capture=True)
+    except subprocess.CalledProcessError as error:
+        # Code 4 covers certificate trust warnings for the pinned, self-signed
+        # Android identity. Unsigned entries set bit 16 and must always fail.
+        if error.returncode != 4:
+            raise ValueError("Release bundle signature verification failed") from error
+        bundle_check = error.stdout or ""
+    if "jar verified" not in bundle_check.lower():
         raise ValueError("Release bundle signature verification failed")
     certificate = run("keytool", "-printcert", "-jarfile", str(aab), capture=True)
-    fingerprint = re.search(r"SHA256:\s*([0-9A-F:]+)", certificate)
-    if not fingerprint or fingerprint[1].replace(":", "").lower() != values["signingCertificateSha256"]:
+    fingerprints = [value.replace(":", "").lower() for value in re.findall(r"SHA256:\s*([0-9A-F:]+)", certificate)]
+    if fingerprints != [values["signingCertificateSha256"]]:
         raise ValueError("Bundle signing identity differs from the pinned release identity")
+
+
+def verify_bundle(aab, values):
+    verify_bundle_signature(aab, values)
     # AAB base modules contain protobuf XML. Convert it with the pinned SDK tools
     # so package/version checks inspect the bundle itself, independently of the APK.
     tools = android_tools()
@@ -191,7 +202,8 @@ def publish(tag, repository):
     verify_apk(output / f"rachel-english-{values['versionName']}.apk", values)
     verify_bundle(output / f"rachel-english-{values['versionName']}.aab", values)
     # Stable versions must move forward. A rerun may resume its own draft.
-    releases = json.loads(run("gh", "api", f"repos/{repository}/releases?per_page=100", capture=True))
+    pages = json.loads(run("gh", "api", "--paginate", "--slurp", f"repos/{repository}/releases?per_page=100", capture=True))
+    releases = [item for page in pages for item in page]
     own = next((item for item in releases if item["tag_name"] == tag), None)
     if own and not own["draft"]:
         raise ValueError("This version is already published; never overwrite released binaries")

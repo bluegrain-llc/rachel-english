@@ -174,7 +174,8 @@ object ThinkificParser {
             val assets = htmlAssets(sanitize(raw)).toMutableList()
             // Native soundboards replace only the media rows; accompanying teaching notes remain.
             if (soundboard.isNotEmpty()) {
-                doc.select("audio, a[href$=.mp3], a[href*=.mp3?]").forEach(Element::remove)
+                val captured = soundboard.flatMap { listOfNotNull(it.normalUrl, it.slowUrl) }.toSet()
+                doc.select("audio, a[href$=.mp3], a[href*=.mp3?]").filter { audioSource(it) in captured }.forEach(Element::remove)
             }
             LessonContent(lesson.id, sanitize(doc.body().html()), soundboard = soundboard, assets = assets.distinctBy { it.id })
         }
@@ -249,7 +250,7 @@ object ThinkificParser {
             phrases += PhraseClip("phrase:${digest(normal)}", label.ifBlank { "Phrase ${phrases.size + 1}" }, normal, slow?.takeIf { it != normal })
         }
         // Some lessons embed individual examples outside a table. Keep those playable as native clips.
-        for (audio in doc.select("audio")) {
+        for (audio in doc.select("audio, a[href$=.mp3], a[href*=.mp3?]")) {
             val url = audioSource(audio) ?: continue
             if (url in captured) continue
             captured += url

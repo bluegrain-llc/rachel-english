@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,6 +21,49 @@ import kotlinx.serialization.json.Json
 
 @RunWith(AndroidJUnit4::class)
 class RepositoryPersistenceTest {
+    @Test fun acceptedStudySaveFinishesAfterCancellationAndSurvivesLaterWrites() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "cancel-save-${UUID.randomUUID()}.db"
+        var repository = AcademyRepository(context, FakeSource(), name)
+        try {
+            repository.initialise(); repository.refresh()
+            SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                db.beginTransaction()
+                val accepted = CompletableDeferred<Unit>()
+                val save = launch(kotlinx.coroutines.Dispatchers.Default) {
+                    repository.updateLocal { accepted.complete(Unit); it.copy(completedIds = it.completedIds + 100L) }
+                }
+                try { accepted.await(); save.cancel() } finally { db.endTransaction() }
+                save.join()
+            }
+            assertTrue(100L in repository.state.value.local.completedIds)
+            repository.savePosition(100, 456)
+            repository.close()
+            repository = AcademyRepository(context, FakeSource(), name)
+            repository.initialise()
+            assertTrue(100L in repository.state.value.local.completedIds)
+            assertEquals(456L, repository.state.value.local.positions[100])
+        } finally { repository.close(); context.deleteDatabase(name) }
+    }
+
+    @Test fun lessonLargerThanCursorWindowRestoresWithoutLosingTheAccount() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "large-content-${UUID.randomUUID()}.db"
+        val content = LessonContent(100, html = "<p>" + "🗣 practice ".repeat(250_000) + "</p>")
+        assertTrue(Json.encodeToString(content).toByteArray().size > 2 * 1024 * 1024)
+        val source = object : AcademySource by FakeSource() { override suspend fun loadContent(lesson: Lesson) = content }
+        var repository = AcademyRepository(context, source, name)
+        try {
+            repository.initialise(); repository.refresh(); repository.contentFor(100); repository.completeLesson(100)
+            repository.close()
+            repository = AcademyRepository(context, source, name)
+            repository.initialise()
+            assertTrue(repository.state.value.signedIn)
+            assertEquals(content, repository.contentFor(100))
+            assertTrue(100L in repository.state.value.local.completedIds)
+        } finally { repository.close(); context.deleteDatabase(name) }
+    }
+
     @Test fun entireCourseListCollectionsAndCurriculaOpenAfterRestartWithoutASessionOrNetwork() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "offline-library-${UUID.randomUUID()}.db"

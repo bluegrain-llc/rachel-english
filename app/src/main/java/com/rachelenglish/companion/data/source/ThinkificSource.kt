@@ -11,12 +11,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
 
 /** Reads only the same enrolled content exposed by the Academy's own lesson player. */
 class ThinkificSource(context: Context) : AcademySource {
@@ -26,10 +28,24 @@ class ThinkificSource(context: Context) : AcademySource {
     private val origin = ThinkificParser.ORIGIN
     private val api = "$origin/api/course_player/v2"
     private val userAgent = WebSettings.getDefaultUserAgent(context.applicationContext)
+    private val cookies = SessionCookies(
+        read = { CookieManager.getInstance().getCookie(origin).orEmpty() },
+        write = { CookieManager.getInstance().setCookie(origin, it) },
+        remove = {
+            withContext(Dispatchers.Main) {
+                suspendCancellableCoroutine { continuation ->
+                    CookieManager.getInstance().removeAllCookies { continuation.resume(Unit) }
+                }
+                CookieManager.getInstance().flush()
+            }
+        },
+    )
+
+    override suspend fun clearSession() = cookies.clear()
 
     // This is a cookie-presence check, not an entitlement check. loadLibrary validates actual identity.
     override fun hasSession(): Boolean = runCatching {
-        CookieManager.getInstance().getCookie(origin).orEmpty().split(';').any { part ->
+        cookies.request().header.split(';').any { part ->
             val name = part.substringBefore('=').trim()
             name in setOf("_thinkific_session", "remember_user_token") && part.substringAfter('=', "").isNotBlank()
         }
@@ -142,11 +158,13 @@ class ThinkificSource(context: Context) : AcademySource {
 
     private fun get(initialUrl: String, accept: String = "text/html"): String {
         var url = initialUrl
+        val session = cookies.request()
         repeat(4) {
             val parsed = url.toHttpUrl()
             if (parsed.scheme != "https" || parsed.host != "www.rachelsenglishacademy.com" || parsed.port != 443)
                 throw SourceException("The Academy redirected to an unsupported address. Please open the original website.")
-            val cookie = CookieManager.getInstance().getCookie(origin).orEmpty()
+            val cookie = cookies.request().takeIf { it.generation == session.generation }?.header
+                ?: throw kotlinx.coroutines.CancellationException("The session changed during this request.")
             val builder = Request.Builder().url(url)
                 .header("User-Agent", userAgent).header("Accept", accept)
                 .header("Referer", "$origin/enrollments")
@@ -155,7 +173,7 @@ class ThinkificSource(context: Context) : AcademySource {
             try {
                 client.newCall(builder.build()).execute().use { response ->
                     // Persist only cookies returned by this exact first-party origin.
-                    response.headers("Set-Cookie").forEach { CookieManager.getInstance().setCookie(origin, it) }
+                    cookies.store(session, response.headers("Set-Cookie"))
                     if (response.code in 300..399) {
                         val next = response.header("Location")?.let { parsed.resolve(it) }
                             ?: throw SourceException("The Academy returned an incomplete redirect. Please try again.")

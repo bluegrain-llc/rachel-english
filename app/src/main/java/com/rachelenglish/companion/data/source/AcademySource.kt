@@ -9,6 +9,7 @@ interface AcademySource {
     suspend fun loadLibrary(): Library
     suspend fun loadContent(lesson: Lesson): LessonContent
     fun hasSession(): Boolean
+    suspend fun clearSession() {}
 }
 
 class SourceException(message: String, val authenticationRequired: Boolean = false) : IOException(message)

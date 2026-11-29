@@ -14,6 +14,7 @@ import com.rachelenglish.companion.domain.AppState
 import com.rachelenglish.companion.domain.orderedLessons
 import com.rachelenglish.companion.domain.lesson
 import org.jsoup.Jsoup
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.security.MessageDigest
 
 /** A plan contains the complete local dependencies of the selected supported capability. */
@@ -95,6 +96,26 @@ object DownloadPlanner {
             q.choices.forEach { addHtml(it.textHtml) }
         }
         return byUrl.values.toList()
+    }
+
+    /** Resolve the same learning file after a signed URL or CDN address changes. */
+    fun replacementAsset(asset: AssetSpec, previous: LessonContent, current: LessonContent, includeVideo: Boolean): AssetSpec? {
+        val candidates = assets(current, includeVideo).filter { it.kind == asset.kind }
+        candidates.find { it.id == asset.id || it.url == asset.url }?.let { return it }
+        val roleUrl = when (asset.url) {
+            previous.audioUrl -> current.audioUrl
+            previous.videoUrl -> current.videoUrl
+            else -> {
+                val phrase = previous.soundboard.find { it.normalUrl == asset.url || it.slowUrl == asset.url }
+                val replacement = phrase?.let { old -> current.soundboard.singleOrNull { it.id == old.id || it.label == old.label } }
+                if (phrase?.normalUrl == asset.url) replacement?.normalUrl else replacement?.slowUrl
+            }
+        }
+        candidates.singleOrNull { it.url == roleUrl }?.let { return it }
+        val original = asset.url.toHttpUrlOrNull() ?: return null
+        return candidates.singleOrNull { candidate ->
+            candidate.url.toHttpUrlOrNull()?.let { it.host == original.host && it.encodedPath == original.encodedPath } == true
+        }
     }
 
     fun stableKey(value: String): String = MessageDigest.getInstance("SHA-256")

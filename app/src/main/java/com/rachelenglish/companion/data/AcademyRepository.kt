@@ -50,7 +50,19 @@ data class StoredContent(val accountId: String, val lessonId: Long, val value: S
     }
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putAll(vararg documents: StoredDocument)
     @Query("SELECT * FROM account_assets WHERE accountId = :account") suspend fun assets(account: String): List<StoredAsset>
-    @Query("SELECT * FROM lesson_contents WHERE accountId = :account") suspend fun contents(account: String): List<StoredContent>
+    @Query("SELECT lessonId FROM lesson_contents WHERE accountId = :account") suspend fun contentIds(account: String): List<Long>
+    @Query("SELECT length(value) FROM lesson_contents WHERE accountId = :account AND lessonId = :lessonId") suspend fun contentLength(account: String, lessonId: Long): Int
+    @Query("SELECT substr(value, :start, :count) FROM lesson_contents WHERE accountId = :account AND lessonId = :lessonId") suspend fun contentChunk(account: String, lessonId: Long, start: Int, count: Int): String
+    @Transaction suspend fun contents(account: String): List<StoredContent> = contentIds(account).map { id ->
+        val length = contentLength(account, id)
+        StoredContent(account, id, buildString {
+            var start = 1
+            while (start <= length) {
+                append(contentChunk(account, id, start, 65_536))
+                start += 65_536
+            }
+        })
+    }
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putAssets(assets: List<StoredAsset>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putContents(contents: List<StoredContent>)
     @Query("DELETE FROM account_assets WHERE accountId = :account AND id IN (:ids)") suspend fun deleteAssets(account: String, ids: List<String>)
@@ -102,9 +114,11 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
                 val switching = accountId != library.accountId
                 val local = if (switching) loadLocal(library.accountId) else mutableState.value.local
                 val contents = if (switching) loadContents(library.accountId) else mutableState.value.contents
-                dao.putAll(StoredDocument("activeAccount", library.accountId), StoredDocument("${library.accountId}:library", json.encodeToString(library)))
-                accountId = library.accountId
-                mutableState.value = AppState(library, contents, local, signedIn = true, initialised = true)
+                withContext(NonCancellable) {
+                    dao.putAll(StoredDocument("activeAccount", library.accountId), StoredDocument("${library.accountId}:library", json.encodeToString(library)))
+                    accountId = library.accountId
+                    mutableState.value = AppState(library, contents, local, signedIn = true, initialised = true)
+                }
             }
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
@@ -133,8 +147,10 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
         mutex.withLock {
             check(accountId == requestedAccount && state.value.signedIn) { "The account changed while loading this lesson." }
             val contents = state.value.contents + (lessonId to content)
-            dao.putContents(listOf(StoredContent(accountId, lessonId, json.encodeToString(content))))
-            mutableState.value = state.value.copy(contents = contents)
+            withContext(NonCancellable) {
+                dao.putContents(listOf(StoredContent(accountId, lessonId, json.encodeToString(content))))
+                mutableState.value = state.value.copy(contents = contents)
+            }
         }
         content
     }
@@ -142,8 +158,10 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
     suspend fun updateLocal(transform: (LocalState) -> LocalState) = mutex.withLock {
         check(accountId.isNotBlank() && state.value.signedIn) { "Sign in to save your study work." }
         val local = transform(state.value.local)
-        persistLocal(accountId, state.value.local, local)
-        mutableState.value = state.value.copy(local = local)
+        withContext(NonCancellable) {
+            persistLocal(accountId, state.value.local, local)
+            mutableState.value = state.value.copy(local = local)
+        }
     }
 
     suspend fun recoverRecordings() = mutex.withLock {
@@ -151,9 +169,11 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
         val pending = withContext(Dispatchers.IO) { recordingJournal.pending(accountId) }
         if (pending.isEmpty()) return@withLock
         val local = state.value.local.copy(recordings = (state.value.local.recordings + pending).distinctBy { it.id })
-        persistLocal(accountId, state.value.local, local)
-        mutableState.value = state.value.copy(local = local)
-        withContext(Dispatchers.IO) { pending.forEach(recordingJournal::clear) }
+        withContext(NonCancellable) {
+            persistLocal(accountId, state.value.local, local)
+            mutableState.value = state.value.copy(local = local)
+            withContext(Dispatchers.IO) { pending.forEach(recordingJournal::clear) }
+        }
     }
 
     suspend fun selectLesson(id: Long) = updateLocal { it.copy(lastLessonId = id, recentLessonIds = (listOf(id) + it.recentLessonIds).distinct().take(30)) }
@@ -163,7 +183,7 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
     suspend fun showError(message: String?) = mutex.withLock { mutableState.value = state.value.copy(error = message) }
     fun close() = database.close()
 
-    suspend fun signOut(removeDownloads: Boolean) = mutex.withLock {
+    suspend fun signOut(removeDownloads: Boolean) = mutex.withLock { withContext(NonCancellable) {
         ++refreshGeneration
         if (removeDownloads) {
             withContext(Dispatchers.IO) { state.value.local.assets.values.forEach { File(it.path).delete() } }
@@ -173,7 +193,7 @@ class AcademyRepository(context: Context, val source: AcademySource, databaseNam
         dao.putAll(StoredDocument("activeAccount", ""))
         accountId = ""
         mutableState.value = AppState(initialised = true)
-    }
+    } }
 
     private suspend fun loadLocal(account: String): LocalState = withContext(Dispatchers.IO) {
         val local = dao.get("$account:local")?.let { json.decodeFromString<LocalState>(it) } ?: LocalState()

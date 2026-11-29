@@ -20,11 +20,15 @@ internal class RecordingJournal(private val filesDir: File) {
         check(file.canonicalPath.startsWith(directory(account).canonicalPath + File.separator))
         val target = File(take.path + ".pending.json")
         val temporary = File(target.path + ".tmp")
-        FileOutputStream(temporary).use { output ->
-            output.write(Json.encodeToString(take).toByteArray(Charsets.UTF_8))
-            output.fd.sync()
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(Json.encodeToString(take).toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            if (!temporary.renameTo(target)) throw IOException("Could not preserve recording metadata.")
+        } finally {
+            temporary.delete()
         }
-        if (!temporary.renameTo(target)) throw IOException("Could not preserve recording metadata.")
     }
 
     fun pending(account: String): List<RecordingTake> = directory(account).walkTopDown()

@@ -13,6 +13,17 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutomaticLibraryRefreshTest {
+    @Test fun supersededRequestRetriesWithoutAnEligibilityChange() = runTest {
+        val h = Harness(this)
+        h.action = { if (h.calls == 1) throw kotlinx.coroutines.CancellationException("Superseded") }
+        h.ready(); h.start(); runCurrent()
+        assertEquals(1, h.calls)
+        advanceTimeBy(AutomaticLibraryRefresh.RETRY_INTERVAL_MS); runCurrent()
+        assertEquals(2, h.calls)
+        advanceTimeBy(AutomaticLibraryRefresh.REFRESH_INTERVAL_MS); runCurrent()
+        assertEquals(3, h.calls)
+    }
+
     private class Harness(val scope: TestScope) {
         val foreground = MutableStateFlow(false)
         val online = MutableStateFlow(false)
