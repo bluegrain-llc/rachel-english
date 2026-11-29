@@ -1,5 +1,7 @@
 # Android UI and user-flow review — 0.4.0
 
+The subsequent [0.4.1 follow-up](UI_FOLLOWUP_VERIFICATION.md) records live-account and interactive TalkBack checks, their scope, additional label fixes and the inline video widget.
+
 The review uses Impeccable 4.12.0's native Android guidance, the existing interaction inventory in UI_CONTROL_AUDIT.md, production Compose screens, synthetic interaction tests and emulator captures. The app is an Operate surface: learning tasks and native controls take priority over decoration.
 
 ## Findings addressed

@@ -58,6 +58,8 @@ Course cards open their current or first eligible lesson. A labelled Course cont
 
 ### Watching and listening
 
+Supported video lessons render a native 16:9 video widget immediately, with a centered play icon. Playback begins only after activation; the widget retains native seeking, captions and fullscreen controls. There is no separate Play video text button.
+
 Selected supported videos and audio play from app-private local storage after download, including after an offline restart. Native video uses a validated ordinary MP4 playback source and actual VTT tracks when present. Online playback uses the same native source when supported, with the original lesson viewer as a fallback. There is no video share/export action, DRM bypass, or change to the website's export controls.
 
 Audio has play/pause, seeking, elapsed/duration time, speed selection, and repeat. Video has native playback, seeking, fullscreen, and controls for provided timed captions. Existing repetition tracks keep their built-in pauses and repetitions. A user's added repeat setting defaults to off.

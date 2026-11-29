@@ -1,0 +1,60 @@
+{
+  "version": "0.4.1-debug",
+  "versionCode": 7,
+  "runtimeSourceCommit": "7a97383911f37c87a649b740e12f9db62dc9984f",
+  "unitTests": 88,
+  "syntheticDeviceSuiteReportedCases": 74,
+  "toolingTests": 31,
+  "responsiveSiteWidths": [
+    320,
+    390,
+    768,
+    1440
+  ],
+  "visualCaptures": {
+    "states": 15,
+    "configurations": [
+      "phone-light",
+      "phone-dark",
+      "phone-200-percent-text",
+      "tablet",
+      "landscape-130-percent-text"
+    ],
+    "total": 75,
+    "independentFinishDisposition": "ship"
+  },
+  "accountChecks": {
+    "isolatedEmulator": true,
+    "hardwareAccountDataUnchanged": true,
+    "freshPasswordEntryTested": false,
+    "courses": 44,
+    "lessons": 7004,
+    "requiredAssets": 76,
+    "transferredBytes": 78620614,
+    "persistedPauseResume": true,
+    "networkDisabledColdStart": true,
+    "realMediaPlayback": true,
+    "upgradeToFinalDebugRetainedPackage": true,
+    "officialCompletionWrites": false
+  },
+  "accessibility": {
+    "readerPackage": "com.android.talkback",
+    "readerVersion": "2021-04-23",
+    "tts": "eSpeak 1.52.0",
+    "method": "Agent-driven native gestures; visible speech output and actual utterance logs",
+    "humanListeningStudy": false,
+    "currentPhoneTalkBackTested": false,
+    "finalPreferenceSectionAnswerAndPhraseLabelsRepeated": false,
+    "initialInlineVideoPlayNamed": true,
+    "nativePlayerTraversalExhaustive": false
+  },
+  "videoRegression": {
+    "realSyntheticMp4": true,
+    "widgetVisibleBeforePlay": true,
+    "separatePlayVideoTextButton": false,
+    "autoplay": false,
+    "seekingFullscreenAndPauseOnLeave": true,
+    "passedAfterFinalFullscreenBackgroundChange": true
+  },
+  "privacy": "No account identity, credentials, original lesson content, raw speech transcripts or private captures included."
+}

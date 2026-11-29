@@ -61,6 +61,7 @@ See [the release process](RELEASE.md) for versioning, CI, signing, publication, 
 - [Source capabilities](SOURCE_CAPABILITIES.md)
 - [Control audit](UI_CONTROL_AUDIT.md)
 - [Redesign review and verification](UI_REDESIGN_AUDIT.md)
+- [0.4.1 live-account, TalkBack and inline-video verification](UI_FOLLOWUP_VERIFICATION.md)
 - [Executed acceptance checks](ACCEPTANCE.md)
 
 The source adapter uses observed Academy course-player interfaces, which can change. Authentication errors retain existing offline material and provide sign-in recovery. The project includes bundled open-source font licences under `app/src/main/res/raw/`.

@@ -1,5 +1,7 @@
 # UI control implementation and verification audit
 
+The subsequent [0.4.1 follow-up](UI_FOLLOWUP_VERIFICATION.md) records live-account and interactive TalkBack checks, their scope, additional label fixes and the inline video widget.
+
 For the 0.4.0 redesign review, fixes and current verification limits, see [UI_REDESIGN_AUDIT.md](UI_REDESIGN_AUDIT.md). The evidence below is the historical implementation audit.
 
 Snapshot: 28 November 2026. This maps the 67 control groups in [UI_PLAN.md](UI_PLAN.md) to the current implementation. A code path is evidence of wiring, not proof that every source, lifecycle transition, or device layout works. The original scope includes supported native offline video watching, audio, and practice; the website's file-export button is a separate source property.
