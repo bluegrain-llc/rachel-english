@@ -87,7 +87,7 @@ class LessonPracticeTest {
         }
         compose.waitUntil(10000) { repository.state.value.local.quizAttempts.isNotEmpty() }
         compose.onNodeWithText("Confirm").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("A", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Answer 1: A").performScrollTo().performClick()
         compose.onNodeWithText("Confirm").performScrollTo().performClick()
         compose.waitUntil(5000) { 1L in repository.state.value.local.quizAttempts.last().confirmed }
         compose.onNodeWithText("Finish practice").performScrollTo().performClick()
@@ -248,7 +248,14 @@ class LessonPracticeTest {
                 if (showLesson) LessonScreen(state, videoLesson, videoContent, repository, playback, {}, {})
             }
         }
-        compose.onNodeWithText("Play video").performScrollTo().performClick()
+        compose.onNodeWithText("Play video").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Play video").performScrollTo().assertIsDisplayed()
+        onView(isAssignableFrom(androidx.media3.ui.PlayerView::class.java)).check { view, failure ->
+            if (failure != null) throw failure
+            assertTrue("The inline video widget must be visible before playback.", view.isShown && view.width > 0 && view.height > 0)
+        }
+        assertFalse("Video must wait for the learner to press play.", playback.state.value.playing)
+        compose.onNodeWithContentDescription("Play video").performClick()
         waitFor { playback.state.value.playing && playback.state.value.video && playback.state.value.durationMillis > 0 }
         withContext(Dispatchers.Main) { playback.seekTo(1000); playback.setSpeed(1.25f) }
         waitFor { playback.state.value.positionMillis >= 900 && playback.state.value.speed == 1.25f }

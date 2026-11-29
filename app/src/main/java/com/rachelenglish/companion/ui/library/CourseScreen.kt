@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
@@ -101,7 +102,7 @@ fun CourseScreen(
                                 }.padding(horizontal = 14.dp, vertical = 12.dp).semantics { contentDescription = "${chapter.title}, ${if (isExpanded) "expanded" else "collapsed"}" },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(chapter.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                Text(chapter.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).clearAndSetSemantics {})
                                 Text("${allSectionLessons.count { state.isCompleted(it.id) }} / ${allSectionLessons.size}", style = MaterialTheme.typography.bodySmall)
                                 Spacer(Modifier.width(8.dp))
                                 Icon(if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)

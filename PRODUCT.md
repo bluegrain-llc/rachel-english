@@ -8,7 +8,7 @@ android
 
 ## Users
 
-Enrolled Rachel’s English Academy learners studying on Android, including short practice sessions and travel without internet. This is inferred from README.md and the existing implementation; the setup question was offered during initialization and had no answer before work continued.
+Enrolled Rachel’s English Academy learners studying on Android, including short practice sessions and travel without internet. The user confirmed this audience and asked to preserve it during the redesign.
 
 ## Product Purpose
 
@@ -29,7 +29,7 @@ Native Kotlin / Jetpack Compose app, Android 8 and later. Learners sign in on th
 
 ## Brand Commitments
 
-Existing Academy names, imported educational content and original covers remain recognizable. Preserve the green family and bundled licensed Montserrat and Source Sans fonts while improving the native presentation. These constraints come from the existing design documentation and are assumptions pending user correction.
+Existing Academy names, imported educational content and original covers remain recognizable. Preserve the green family and bundled licensed Montserrat and Source Sans fonts while improving the native presentation. The user confirmed these branding and feature-preservation constraints during setup.
 
 ## Evidence on Hand
 

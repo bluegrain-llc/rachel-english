@@ -58,8 +58,8 @@ class LibraryUiTest {
             AcademyTheme { AccountScreen(state, {}, {}, {}, {}, onDownloads = { managed = true },
                 onAutomaticDownloads = { automatic = it }, onDownloadVideos = { videos = it }) }
         }
-        compose.onNodeWithContentDescription("Save courses automatically").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Include videos").performScrollTo().performClick()
+        compose.onNodeWithText("Save courses automatically").performScrollTo().performClick()
+        compose.onNodeWithText("Include videos").performScrollTo().performClick()
         compose.onNodeWithText("Manage offline courses").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(false, automatic); assertEquals(false, videos); assertEquals(true, managed) }
     }
