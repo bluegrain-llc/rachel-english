@@ -10,6 +10,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,6 +72,13 @@ fun LessonHtml(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current.density
+    val fontScale = LocalDensity.current.fontScale
+    val colors = MaterialTheme.colorScheme
+    val background = colors.surface.toArgb()
+    fun cssColor(color: androidx.compose.ui.graphics.Color) = "#%06X".format(color.toArgb() and 0xFFFFFF)
+    val textColor = cssColor(colors.onSurface)
+    val linkColor = cssColor(colors.primary)
+    val backgroundColor = cssColor(colors.surface)
     var height by remember { mutableFloatStateOf(64f) }
     val currentOnUrl by rememberUpdatedState(onOpenUrl)
     val appState by repository.state.collectAsStateWithLifecycle()
@@ -98,20 +107,24 @@ fun LessonHtml(
             }
         }
     }
-    val document = remember(safeDocument) {
+    val document = remember(safeDocument, textColor, linkColor, backgroundColor, fontScale) {
         """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
         @font-face{font-family:AcademyLesson;src:url('https://appassets.androidplatform.net/lesson-font.ttf');font-weight:400}
         @font-face{font-family:AcademyLesson;src:url('https://appassets.androidplatform.net/lesson-font-semibold.ttf');font-weight:600 900}
-        body{margin:0;padding:0;color:#36394d;background:#fff;font-family:AcademyLesson,sans-serif;font-size:16px;line-height:1.6;overflow-wrap:anywhere}
+        body{margin:0;padding:0;color:$textColor;background:$backgroundColor;font-family:AcademyLesson,sans-serif;font-size:${17 * fontScale}px;line-height:1.6;overflow-wrap:anywhere}
         img{max-width:100%!important;height:auto!important}table{max-width:100%;width:100%!important;border-collapse:collapse}td,th{padding:4px;vertical-align:top}
-        a{color:#0e3327;text-decoration:underline}p{margin:0 0 16px}h1,h2,h3{line-height:1.3;color:#0e3327}*{box-sizing:border-box;max-width:100%}
+        a{color:$linkColor;text-decoration:underline}p{margin:0 0 16px}h1,h2,h3{line-height:1.3;color:$linkColor}*{box-sizing:border-box;max-width:100%}
         </style></head><body>$safeDocument</body></html>"""
     }
     AndroidView(
         modifier = modifier.fillMaxWidth().height(height.dp),
         factory = { context ->
             WebView(context).apply {
-                setBackgroundColor(android.graphics.Color.WHITE)
+                // AndroidView does not clip native drawing to its Compose layout bounds.
+                outlineProvider = android.view.ViewOutlineProvider.BOUNDS
+                clipToOutline = true
+                setBackgroundColor(background)
+                settings.textZoom = 100
                 settings.javaScriptEnabled = false
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
@@ -156,6 +169,7 @@ fun LessonHtml(
             }
         },
         update = { view ->
+            view.setBackgroundColor(background)
             val tag = HtmlRenderKey(document, assetRevision)
             if (view.tag != tag) {
                 view.tag = tag

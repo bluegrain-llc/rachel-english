@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T04:05:11.051942+00:00",
+  "title": "Design System: Rachel English",
+  "extensions": {
+    "typographyMeta": {
+      "headline-large": {
+        "displayName": "Headline Large",
+        "purpose": "Lesson workspace overrides this family to Source Sans 3. Native Android sp; see AcademyTheme.kt."
+      },
+      "headline-medium": {
+        "displayName": "Headline Medium",
+        "purpose": "Lesson workspace overrides this family to Source Sans 3. Native Android sp; see AcademyTheme.kt."
+      },
+      "headline-small": {
+        "displayName": "Headline Small",
+        "purpose": "Lesson workspace overrides this family to Source Sans 3. Native Android sp; see AcademyTheme.kt."
+      },
+      "title-large": {
+        "displayName": "Title Large",
+        "purpose": "Lesson workspace overrides this family to Source Sans 3. Native Android sp; see AcademyTheme.kt."
+      },
+      "title-medium": {
+        "displayName": "Title Medium",
+        "purpose": "Lesson workspace overrides this family to Source Sans 3. Native Android sp; see AcademyTheme.kt."
+      },
+      "title-small": {
+        "displayName": "Title Small",
+        "purpose": "Lesson workspace overrides this family to Source Sans 3. Native Android sp; see AcademyTheme.kt."
+      },
+      "body-large": {
+        "displayName": "Body Large",
+        "purpose": "Native Android sp; see AcademyTheme.kt."
+      },
+      "body-medium": {
+        "displayName": "Body Medium",
+        "purpose": "Native Android sp; see AcademyTheme.kt."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Native Android sp; see AcademyTheme.kt."
+      },
+      "label-large": {
+        "displayName": "Label Large",
+        "purpose": "Lesson workspace overrides this family to Source Sans 3. Native Android sp; see AcademyTheme.kt."
+      },
+      "label-medium": {
+        "displayName": "Label Medium",
+        "purpose": "Lesson workspace overrides this family to Source Sans 3. Native Android sp; see AcademyTheme.kt."
+      },
+      "label-small": {
+        "displayName": "Label Small",
+        "purpose": "Lesson workspace overrides this family to Source Sans 3. Native Android sp; see AcademyTheme.kt."
+      }
+    },
+    "shadows": [
+      {
+        "name": "transfer-card-elevation",
+        "value": "1dp",
+        "purpose": "Native Material card elevation for transfer details."
+      },
+      {
+        "name": "lesson-completion-elevation",
+        "value": "4dp",
+        "purpose": "Native shadow elevation separating the fixed completion footer."
+      },
+      {
+        "name": "lesson-header-tonal",
+        "value": "1dp",
+        "purpose": "Native tonal elevation for the lesson header."
+      },
+      {
+        "name": "mini-player-tonal",
+        "value": "3dp",
+        "purpose": "Native tonal elevation for active playback."
+      },
+      {
+        "name": "download-dialog-tonal",
+        "value": "4dp",
+        "purpose": "Native tonal elevation for the download-selection surface."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "persistent-navigation",
+        "value": "840dp"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Browser illustration of a native Material control; native ripple and state layers are provided by Compose.",
+      "html": "<button class=\"ds-button-primary\">Resume Course</button>",
+      "css": ".ds-button-primary{font-family:Montserrat,sans-serif;font-size:14px;font-weight:600;min-height:48px;padding:10px 24px;border:none;border-radius:999px;background:#0E3327;color:#FFFFFF;cursor:pointer}.ds-button-primary:hover{filter:brightness(.95)}.ds-button-primary:focus-visible{outline:2px solid #0E3327;outline-offset:3px}.ds-button-primary:active{filter:brightness(.9)}.ds-button-primary:disabled{opacity:.38;cursor:default}"
+    },
+    {
+      "name": "Tonal button",
+      "kind": "button",
+      "refersTo": "button-tonal",
+      "description": "Browser illustration of a native Material control; native ripple and state layers are provided by Compose.",
+      "html": "<button class=\"ds-button-tonal\">Manage offline courses</button>",
+      "css": ".ds-button-tonal{font-family:Montserrat,sans-serif;font-size:14px;font-weight:600;min-height:48px;padding:10px 24px;border:none;border-radius:999px;background:#DCF1D3;color:#0E3327;cursor:pointer}.ds-button-tonal:hover{filter:brightness(.95)}.ds-button-tonal:focus-visible{outline:2px solid #0E3327;outline-offset:3px}.ds-button-tonal:active{filter:brightness(.9)}.ds-button-tonal:disabled{opacity:.38;cursor:default}"
+    },
+    {
+      "name": "Outlined button",
+      "kind": "button",
+      "refersTo": "button-text",
+      "description": "Browser illustration of a native Material control; native ripple and state layers are provided by Compose.",
+      "html": "<button class=\"ds-button-outlined\">Record yourself</button>",
+      "css": ".ds-button-outlined{font-family:Montserrat,sans-serif;font-size:14px;font-weight:600;min-height:48px;padding:10px 24px;border:1px solid #718477;border-radius:999px;background:transparent;color:#0E3327;cursor:pointer}.ds-button-outlined:hover{filter:brightness(.95)}.ds-button-outlined:focus-visible{outline:2px solid #0E3327;outline-offset:3px}.ds-button-outlined:active{filter:brightness(.9)}.ds-button-outlined:disabled{opacity:.38;cursor:default}"
+    },
+    {
+      "name": "Text button",
+      "kind": "button",
+      "refersTo": "button-text",
+      "description": "Browser illustration of a native Material control; native ripple and state layers are provided by Compose.",
+      "html": "<button class=\"ds-button-text\">Course contents</button>",
+      "css": ".ds-button-text{font-family:Montserrat,sans-serif;font-size:14px;font-weight:600;min-height:48px;padding:10px 24px;border:none;border-radius:999px;background:transparent;color:#0E3327;cursor:pointer}.ds-button-text:hover{filter:brightness(.95)}.ds-button-text:focus-visible{outline:2px solid #0E3327;outline-offset:3px}.ds-button-text:active{filter:brightness(.9)}.ds-button-text:disabled{opacity:.38;cursor:default}"
+    },
+    {
+      "name": "Course search",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Outlined single-line course search with a visible label. Browser state styling illustrates Material focus.",
+      "html": "<label class=\"ds-search-label\">Search courses<input class=\"ds-search\" type=\"search\" placeholder=\"Course title\" /></label>",
+      "css": ".ds-search-label{display:grid;gap:8px;font:14px Montserrat,sans-serif;color:#0E3327}.ds-search{padding:16px;border:1px solid #718477;border-radius:14px;background:#FFFFFF;color:#36394D;font:16px \"Source Sans 3\",sans-serif;min-width:0}.ds-search:hover{border-color:#0E3327}.ds-search:focus-visible{outline:2px solid #0E3327;outline-offset:0}"
+    },
+    {
+      "name": "Selected navigation item",
+      "kind": "nav",
+      "refersTo": "navigation-pane",
+      "description": "Browser illustration of a selected native drawer destination.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Study\"><button class=\"ds-nav-item\" aria-current=\"page\">My Dashboard</button></nav>",
+      "css": ".ds-nav{background:#F1F5F1;padding:16px}.ds-nav-item{width:100%;min-height:56px;border:0;border-radius:999px;background:#DCF1D3;color:#0E3327;text-align:left;padding:16px;font:600 14px Montserrat,sans-serif;cursor:pointer}.ds-nav-item:hover{filter:brightness(.97)}.ds-nav-item:focus-visible{outline:2px solid #0E3327;outline-offset:2px}.ds-nav-item:active{filter:brightness(.93)}"
+    },
+    {
+      "name": "Course card",
+      "kind": "card",
+      "refersTo": "course-card",
+      "description": "Quiet outlined course collection with a title and learning summary.",
+      "html": "<article class=\"ds-course\"><h3 class=\"ds-course-title\">Practice collection</h3><p class=\"ds-course-body\">Listen, repeat, and keep learning.</p></article>",
+      "css": ".ds-course{border:1px solid #DDE3DF;border-radius:14px;background:#FFFFFF;color:#36394D;padding:20px}.ds-course-title{margin:0 0 14px;font:600 20px/28px Montserrat,sans-serif;color:#0E3327}.ds-course-body{margin:0;font:14px/22px \"Source Sans 3\",sans-serif}"
+    },
+    {
+      "name": "Information panel",
+      "kind": "custom",
+      "refersTo": "information-panel",
+      "description": "A calm, readable place for availability information and recovery context.",
+      "html": "<aside class=\"ds-info\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v6M12 7v1\"/></svg><p>Saved lessons remain available offline.</p></aside>",
+      "css": ".ds-info{display:flex;gap:10px;padding:16px;border-radius:14px;background:#EAF0EB;color:#36394D;font:14px/22px \"Source Sans 3\",sans-serif}.ds-info svg{flex-shrink:0;color:#0E3327}.ds-info p{margin:0}"
+    },
+    {
+      "name": "Featured lesson",
+      "kind": "custom",
+      "refersTo": "featured-lesson",
+      "description": "The current-lesson focus surface with its principal study action.",
+      "html": "<article class=\"ds-feature\"><h3>Pick up where you left off</h3><p>Your current lesson</p><button class=\"ds-feature-button\">Resume Course</button></article>",
+      "css": ".ds-feature{padding:24px;border-radius:20px;background:#0E3327;color:#FFFFFF}.ds-feature h3{margin:0 0 16px;font:600 22px/29px Montserrat,sans-serif}.ds-feature p{font:14px/22px \"Source Sans 3\",sans-serif}.ds-feature-button{width:100%;min-height:52px;border:0;border-radius:999px;background:#71D343;color:#0E3327;font:600 14px Montserrat,sans-serif;cursor:pointer}.ds-feature-button:hover{filter:brightness(.96)}.ds-feature-button:focus-visible{outline:2px solid white;outline-offset:3px}.ds-feature-button:active{filter:brightness(.9)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Practice Studio",
+    "overview": "Put the next study action first, then provide a quiet place to listen, read and repeat. Forest-green focus surfaces, pale green neutrals and restrained outlined collections distinguish the current lesson from the surrounding library. The Academy\u2019s names, original covers and bundled licensed fonts maintain recognition.\n\nThis is a native Android Compose system with system-driven light and dark appearances. Familiar Material controls carry interaction, while bounded reading widths and a persistent curriculum on wide windows keep the learner\u2019s place. The lesson workspace switches its entire type family to Source Sans 3 for continuous reading.",
+    "keyCharacteristics": [
+      "One focused current-lesson surface above quieter browsing.",
+      "Montserrat hierarchy with Source Sans 3 body and lesson text.",
+      "Semantic light/dark surfaces and native Material interaction.",
+      "Bounded content widths and a persistent wide-window curriculum."
+    ],
+    "rules": [
+      {
+        "name": "The Focus Rule",
+        "body": "Reserve the solid forest focus surface and bright-green study action for the featured current lesson; use quieter surfaces for supporting course browsing.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reading Rule",
+        "body": "Use the bundled Source Sans family throughout the lesson workspace, including its headings and controls.",
+        "section": "typography"
+      },
+      {
+        "name": "The Native Depth Rule",
+        "body": "Use semantic surfaces and Material elevation at functional boundaries; keep course browsing quiet rather than adding ornamental shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use semantic Material color roles so light and dark appearances remain coherent.",
+      "**Do** preserve original cover proportions and educational content; ordinary course covers use fit rather than decorative cropping.",
+      "**Do** retain headings, selected-state semantics, descriptive control labels and readable status text alongside color.",
+      "**Do** let controls wrap and content scroll under font scaling and narrow or landscape windows.",
+      "**Do** use native Material ripple, focus and disabled states rather than inventing a parallel control system."
+    ],
+    "donts": [
+      "**Don't** present partial downloads or local practice as complete offline coverage or official Academy progress.",
+      "**Don't** replace the bundled fonts, recognizable collection names or original course covers with decorative substitutes.",
+      "**Don't** introduce dashboard display typography into the lesson reading workspace.",
+      "**Don't** publish paid lesson material or live account details in public screenshots; use labelled synthetic samples."
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 package com.rachelenglish.companion.ui.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Info
@@ -11,6 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import com.rachelenglish.companion.ui.theme.AcademyGreen
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.rachelenglish.companion.domain.*
 import com.rachelenglish.companion.data.download.DownloadPlanner
@@ -67,6 +73,41 @@ fun lessonTypeLabel(lesson: Lesson, content: LessonContent? = null): String = wh
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, modifier = modifier.semantics { heading() })
+}
+
+@Composable
+fun ScreenHeading(title: String, subtitle: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() })
+        subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+@Composable
+fun StudySearchField(value: String, onValueChange: (String) -> Unit, label: String, clearLabel: String) {
+    OutlinedTextField(value = value, onValueChange = onValueChange, singleLine = true,
+        label = { Text(label) }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onValueChange("") }) { Icon(Icons.Outlined.Close, clearLabel) } },
+        shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
+}
+
+/** Shared by the application and public sample captures so the shell cannot drift. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AcademyTopBar(title: String, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}) {
+    TopAppBar(title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
+        navigationIcon = navigationIcon, actions = actions,
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = AcademyGreen,
+            titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White))
+}
+
+@Composable
+fun AcademyNavigationPane(content: @Composable () -> Unit) {
+    Surface(Modifier.width(300.dp).fillMaxHeight(), color = AcademyGreen, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)) { content() }
+    }
 }
 
 @Composable

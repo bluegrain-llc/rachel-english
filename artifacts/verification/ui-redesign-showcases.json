@@ -1,0 +1,77 @@
+{
+  "generator": "ShowcaseCaptureTest.capturePublicShowcase",
+  "captureMethod": "Android UiAutomation.takeScreenshot",
+  "content": "Original synthetic sample courses and an isolated synthetic account database; no live-account material",
+  "platform": "Android 36 x86_64 emulator",
+  "appearance": "light",
+  "fontScale": 1.0,
+  "appVersionName": "0.4.0-debug",
+  "appVersionCode": 6,
+  "sourceSha256": {
+    "app/src/main/java/com/rachelenglish/companion/ui/StudyNavigation.kt": "2bf7ad2b951086e14e81925fc490f84fa701bf562efa4933cd75ec69fa59f0c7",
+    "app/src/main/java/com/rachelenglish/companion/ui/components/AcademyComponents.kt": "147e365d1791cf312120802e14da1eb540dba70574725137f95a7b5300120a95",
+    "app/src/main/java/com/rachelenglish/companion/ui/lesson/LessonHtml.kt": "44a8ec4d83f80da561dec10440c5b593703132d3d3f3de43a49c35c6a1a45999",
+    "app/src/main/java/com/rachelenglish/companion/ui/lesson/LessonScreen.kt": "862caab232ac6700a53dfbd20b985cb5bbae6ee2c6e2ffe82a6209433b1857fe",
+    "app/src/main/java/com/rachelenglish/companion/ui/lesson/QuizLogic.kt": "da2db788e5361c53b5e53f7061991f97114856db74007737b6f7301d98fb5fe5",
+    "app/src/main/java/com/rachelenglish/companion/ui/lesson/RecordingSheet.kt": "80a28edcdab8f21f012be0a9800c8eab417073a82b9f1cca5ac83c8b131e2f2f",
+    "app/src/main/java/com/rachelenglish/companion/ui/library/AccountScreen.kt": "4dd51e06b43604b21504f0f5b9d318dfe5e73085596bcb5fa16b1d875f62dc6d",
+    "app/src/main/java/com/rachelenglish/companion/ui/library/CourseScreen.kt": "e47a947d764cf219f9db0b5f7b548b317a80639e131654b1f029d59d7fbd3113",
+    "app/src/main/java/com/rachelenglish/companion/ui/library/DownloadsScreen.kt": "bfd46269c0d15cd96cd66fd0d31435f2e31037de22d534791982fb26d4a066ea",
+    "app/src/main/java/com/rachelenglish/companion/ui/library/LibraryScreen.kt": "a20ee6219cbbaf3e5c86673f914a79adcf4f36a42fad700227871e9128d15f8e",
+    "app/src/main/java/com/rachelenglish/companion/ui/library/OfflineCoursesScreen.kt": "9332917aadef055f3198edf7da921c8d96943350706dfd53d5a360604e013785",
+    "app/src/main/java/com/rachelenglish/companion/ui/theme/AcademyTheme.kt": "16f6e6433e80e7e67d256c093eb047ddf873c166b9ae1028d61fa492032bcb0b",
+    "app/src/main/java/com/rachelenglish/companion/MainActivity.kt": "0f5f3bf29c1ca57329ad5730093a16cf0508d93de14853c24435a4bbf355a157",
+    "app/src/androidTest/java/com/rachelenglish/companion/ShowcaseCaptureTest.kt": "74536e04ccff9726565246902b645a1f1d8836fcd5465f6239ec744a2db4323c"
+  },
+  "screenshots": {
+    "site/showcase-dashboard.png": {
+      "sha256": "541de959d658e435dae3dd34ea8c134a307606e595a03ad78f823baa7c3293be",
+      "size": [
+        1080,
+        2400
+      ]
+    },
+    "site/showcase-courses.png": {
+      "sha256": "64ff4122d2d354c7870ecbf432331ca59728759d202c2b295dde9ac2c33d9724",
+      "size": [
+        1080,
+        2400
+      ]
+    },
+    "site/showcase-course.png": {
+      "sha256": "6d93d427d221ac6f30cce2c4be1749b40b8394f9ae38368fb49efae276aa5416",
+      "size": [
+        1080,
+        2400
+      ]
+    },
+    "site/showcase-practice.png": {
+      "sha256": "d18e5306800510bc9d096080d905ec70152c79431a67c956554035cac4fc86e1",
+      "size": [
+        1080,
+        2400
+      ]
+    },
+    "site/showcase-quiz.png": {
+      "sha256": "23d8e4c821eb9a8bf4242cec25318066cb9260e021391aed034b60c4a5ba0f30",
+      "size": [
+        1080,
+        2400
+      ]
+    },
+    "site/showcase-settings.png": {
+      "sha256": "fbd62c65fcb9ebcbb832ac722100822113a03538970da5265294c45d29ffbe66",
+      "size": [
+        1080,
+        2400
+      ]
+    },
+    "site/showcase-offline.png": {
+      "sha256": "5a99c52ea6db5a0da5ba097232566a06e841eab7c8e798ec13019fb7bda55ab9",
+      "size": [
+        1080,
+        2400
+      ]
+    }
+  }
+}
