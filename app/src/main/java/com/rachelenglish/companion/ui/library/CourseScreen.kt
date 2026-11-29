@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.rachelenglish.companion.domain.*
+import com.rachelenglish.companion.data.download.DownloadPlanner
 import com.rachelenglish.companion.ui.components.*
 import com.rachelenglish.companion.ui.theme.CurriculumBackground
 import kotlinx.coroutines.launch
@@ -138,7 +139,9 @@ fun LessonRow(state: AppState, lesson: Lesson, selected: Boolean = false, onClic
                 Text(lessonTypeLabel(lesson, state.contents[lesson.id]) + duration, style = MaterialTheme.typography.bodySmall)
                 when {
                     !lesson.accessible -> Text("Access unavailable. Open the lesson for details.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    lesson.type == LessonType.EXTERNAL -> Text("Internet required", style = MaterialTheme.typography.bodySmall)
+                    isDownloaded(state, lesson.id) -> Text("Available offline", style = MaterialTheme.typography.bodySmall)
+                    lesson.type == LessonType.EXTERNAL || state.contents[lesson.id]?.let { DownloadPlanner.requiresInternet(lesson, it) } == true -> Text("Internet required", style = MaterialTheme.typography.bodySmall)
+                    else -> Text("Not fully saved offline", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

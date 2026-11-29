@@ -28,6 +28,7 @@ fun AccountScreen(
     onSignIn: (() -> Unit)? = null,
     onAutomaticDownloads: (Boolean) -> Unit = {},
     onDownloadVideos: (Boolean) -> Unit = {},
+    onSaveAllEnrolledCourses: (Boolean) -> Unit = {},
 ) {
     var showStorage by rememberSaveable { mutableStateOf(false) }
     var showSignOut by rememberSaveable { mutableStateOf(false) }
@@ -54,9 +55,18 @@ fun AccountScreen(
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Offline courses", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 DownloadPreference(
-                    "Save courses automatically", "Courses you open are saved in the background for offline study.",
+                    "Save courses automatically", "Turn off for manual control with Save offline in Manage offline courses.",
                     state.local.automaticDownloads, onAutomaticDownloads,
                 )
+                DownloadPreference(
+                    "Save all enrolled courses", "Save opened courses first, selected courses next, then other enrolled courses while space allows. Turn off to save only courses you open or select.",
+                    state.local.saveAllEnrolledCourses, onSaveAllEnrolledCourses, enabled = state.local.automaticDownloads,
+                )
+                Text(when {
+                    !state.local.automaticDownloads -> "Manual mode · Only courses you select are saved."
+                    state.local.saveAllEnrolledCourses -> "Automatic mode · Opened, selected, then other enrolled courses."
+                    else -> "Automatic mode · Opened and selected courses only."
+                }, style = MaterialTheme.typography.bodySmall)
                 DownloadPreference(
                     "Include videos", "Save available videos with future downloads. Existing files are kept when this is turned off.",
                     state.local.downloadVideos, onDownloadVideos,
@@ -150,12 +160,12 @@ fun AccountScreen(
 private const val GIB = 1024L * 1024 * 1024
 
 @Composable
-private fun DownloadPreference(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun DownloadPreference(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(description, style = MaterialTheme.typography.bodySmall)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.semantics { contentDescription = title })
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, modifier = Modifier.semantics { contentDescription = title })
     }
 }

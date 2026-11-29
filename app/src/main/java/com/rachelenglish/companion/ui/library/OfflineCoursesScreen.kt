@@ -12,6 +12,7 @@ import com.rachelenglish.companion.data.download.DownloadPlanner
 import com.rachelenglish.companion.domain.*
 import com.rachelenglish.companion.ui.components.SectionTitle
 import com.rachelenglish.companion.ui.components.formatBytes
+import com.rachelenglish.companion.ui.components.courseOfflineSummary
 
 /** Course-level controls live in settings; individual transfer and repair controls are in Details. */
 @Composable
@@ -36,6 +37,7 @@ fun OfflineCoursesScreen(
                 SectionTitle("Offline courses")
                 Text("${formatBytes(state.local.assets.values.sumOf { it.bytes })} used of ${formatBytes(state.local.storageLimitBytes)}", style = MaterialTheme.typography.bodySmall)
                 Text("Remove courses to free space, or save a course before you travel. Removed courses stay off this device until you save them again.", style = MaterialTheme.typography.bodyMedium)
+                Text("Your course list and lesson outlines are saved on this device. External activities need internet.", style = MaterialTheme.typography.bodySmall)
             }
         }
         item("search") {
@@ -57,14 +59,17 @@ fun OfflineCoursesScreen(
                                 tasks.any { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED } -> "Saving in the background"
                                 tasks.any { it.status == DownloadStatus.WAITING_FOR_WIFI } -> "Waiting for Wi-Fi"
                                 tasks.any { it.status == DownloadStatus.PAUSED } -> "Saving paused"
-                                tasks.isNotEmpty() -> "${tasks.flatMap { it.lessonIds }.distinct().size} lessons · Materials saved"
+                                tasks.isNotEmpty() -> "Selected materials saved"
                                 course.id in state.local.excludedDownloadCourseIds -> "Not saved · Automatic saving excluded"
+                                state.local.automaticDownloads && state.local.saveAllEnrolledCourses -> "Saves after opened and selected courses"
                                 state.local.automaticDownloads -> "Saves when you open this course"
                                 else -> "Not saved on this device"
                             }
                             Text(summary, style = MaterialTheme.typography.bodySmall)
+                            if (state.course(course.id) != null) Text(courseOfflineSummary(state, course), style = MaterialTheme.typography.bodySmall)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (state.course(course.id) != null && DownloadPlanner.unscheduledLessons(course, state, state.local.downloadVideos).isNotEmpty()) {
+                                if (state.course(course.id) != null && (DownloadPlanner.unscheduledLessons(course, state, state.local.downloadVideos).isNotEmpty() ||
+                                        tasks.any { it.automatic && it.priority == DownloadPriority.ENROLLED || it.status in setOf(DownloadStatus.PAUSED, DownloadStatus.FAILED, DownloadStatus.NEEDS_SIGN_IN) })) {
                                     OutlinedButton(onClick = { onSave(course.id) }) { Text("Save offline") }
                                 }
                                 if (tasks.isNotEmpty()) {

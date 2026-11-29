@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rachelenglish.companion.domain.*
+import com.rachelenglish.companion.data.download.DownloadPlanner
 import java.io.File
 import java.util.Locale
 
@@ -36,8 +37,16 @@ fun courseActionLabel(state: AppState, course: Course): String {
     return if (ids.any { state.isCompleted(it) } || state.local.recentLessonIds.any { it in ids }) "Resume Course" else "Start Course"
 }
 
-fun isDownloaded(state: AppState, lessonId: Long): Boolean = state.local.downloads.any {
-    it.status == DownloadStatus.READY && lessonId in it.lessonIds
+fun isDownloaded(state: AppState, lessonId: Long): Boolean =
+    state.lesson(lessonId)?.let { DownloadPlanner.isAvailableOffline(it, state) } == true
+
+fun courseOfflineSummary(state: AppState, course: Course): String {
+    val saved = course.lessons.count { DownloadPlanner.isAvailableOffline(it, state) }
+    val online = course.lessons.count { lesson -> lesson.accessible &&
+        (lesson.type == LessonType.EXTERNAL || state.contents[lesson.id]?.let { DownloadPlanner.requiresInternet(lesson, it) } == true)
+    }
+    return "$saved of ${course.lessons.size} lessons available offline" +
+        if (online > 0) " · $online need internet" else ""
 }
 
 fun isMediaSaved(state: AppState, url: String?): Boolean = !url.isNullOrBlank() && state.local.assets.values.any {

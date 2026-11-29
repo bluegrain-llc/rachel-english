@@ -19,6 +19,18 @@ class LibraryUiTest {
     private val course = Course(1, "vowels", "Vowel course", collections = listOf("All Courses"), chapters = listOf(Chapter(101, "Part 1", 0)), lessons = listOf(first, second))
     private val state = AppState(library = Library("synthetic-account", "Student", listOf(course)), signedIn = true, initialised = true)
 
+    @Test fun offlineSummaryCountsCompleteLessonsAndExplainsOnlineOnlyActivities() {
+        val external = second.copy(id = 13, type = LessonType.EXTERNAL, title = "Live activity")
+        val selectedCourse = course.copy(lessons = listOf(first, second, external))
+        val local = LocalState(downloads = listOf(DownloadTask("partial", course.id, listOf(second.id), status = DownloadStatus.READY)))
+        compose.setContent { AcademyTheme { OfflineCoursesScreen(state.copy(
+            library = state.library.copy(courses = listOf(selectedCourse)),
+            contents = mapOf(second.id to LessonContent(second.id, html = "<p>Saved text</p>")), local = local,
+        ), {}, {}, {}) } }
+        compose.onNodeWithText("1 of 3 lessons available offline · 1 need internet").assertExists()
+        compose.onNodeWithText("Selected materials saved").assertExists()
+    }
+
     @Test fun libraryHasNoManualRefreshAction() {
         compose.setContent { AcademyTheme { LibraryScreen(state, "My Dashboard", {}, {}) } }
         compose.onNodeWithText("Refresh library").assertDoesNotExist()

@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable enum class LessonType { VIDEO, AUDIO, TEXT, QUIZ, EXTERNAL }
 @Serializable enum class AssetKind { AUDIO, VIDEO, IMAGE, CAPTION }
 @Serializable enum class DownloadStatus { QUEUED, DOWNLOADING, PAUSED, READY, FAILED, NEEDS_SIGN_IN, WAITING_FOR_WIFI }
+@Serializable enum class DownloadPriority { OPENED, SELECTED, ENROLLED }
 
 @Serializable data class Chapter(val id: Long, val title: String, val position: Int)
 @Serializable data class Lesson(
@@ -57,6 +58,7 @@ import kotlinx.serialization.Serializable
     val bytes: Long = 0, val totalBytes: Long? = null, val currentLabel: String = "",
     val error: String? = null, val allowMetered: Boolean = false,
     val automatic: Boolean = false, val pausedBySettings: Boolean = false,
+    val priority: DownloadPriority = DownloadPriority.SELECTED, val pausedForStorage: Boolean = false,
 )
 @Serializable data class RecordingTake(
     val id: String, val lessonId: Long, val phraseId: String? = null, val path: String,
@@ -76,6 +78,7 @@ import kotlinx.serialization.Serializable
     val lessonScroll: Map<Long, Int> = emptyMap(), val expandedChapterIds: Set<Long> = emptySet(),
     val automaticDownloads: Boolean = true, val downloadVideos: Boolean = true,
     val excludedDownloadCourseIds: Set<Long> = emptySet(),
+    val saveAllEnrolledCourses: Boolean = true,
 )
 data class AppState(
     val library: Library = Library(), val contents: Map<Long, LessonContent> = emptyMap(),

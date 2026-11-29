@@ -5,6 +5,74 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DownloadPlannerTest {
+    @Test fun queuePrioritizesOpenedThenSelectedThenEnrolledAndSkipsWifiBlockedTasks() {
+        val enrolled = DownloadTask("enrolled", 3, listOf(3), priority = DownloadPriority.ENROLLED)
+        val selected = DownloadTask("selected", 2, listOf(2), priority = DownloadPriority.SELECTED, allowMetered = true)
+        val opened = DownloadTask("opened", 1, listOf(1), priority = DownloadPriority.OPENED)
+        val state = AppState(local = LocalState(downloads = listOf(enrolled, selected, opened)))
+        assertEquals("opened", DownloadPlanner.nextTask(state, metered = false)?.id)
+        assertEquals("selected", DownloadPlanner.nextTask(state, metered = true)?.id)
+        val withoutOpened = state.copy(local = state.local.copy(downloads = listOf(enrolled, selected, opened.copy(status = DownloadStatus.PAUSED))))
+        assertEquals("selected", DownloadPlanner.nextTask(withoutOpened, metered = false)?.id)
+        assertEquals("enrolled", DownloadPlanner.nextTask(state.copy(local = state.local.copy(downloads = listOf(enrolled))), metered = false)?.id)
+    }
+
+    @Test fun manualModeAllowsExplicitSelectionsAndOpenedOnlyModeExcludesLibraryFilling() {
+        val enrolled = DownloadTask("enrolled", 3, listOf(3), automatic = true, priority = DownloadPriority.ENROLLED)
+        val selected = enrolled.copy(id = "selected", automatic = false, priority = DownloadPriority.SELECTED)
+        val opened = enrolled.copy(id = "opened", priority = DownloadPriority.OPENED)
+        val manual = LocalState(automaticDownloads = false)
+        assertTrue(DownloadPlanner.automaticAllowed(selected, manual))
+        assertFalse(DownloadPlanner.automaticAllowed(opened, manual))
+        assertFalse(DownloadPlanner.automaticAllowed(enrolled, manual))
+        val openedOnly = LocalState(saveAllEnrolledCourses = false)
+        assertTrue(DownloadPlanner.automaticAllowed(opened, openedOnly))
+        assertFalse(DownloadPlanner.automaticAllowed(enrolled, openedOnly))
+        assertTrue(LocalState().saveAllEnrolledCourses)
+        assertTrue(LocalState().wifiOnly)
+    }
+
+    private fun offlineState(lesson: Lesson, content: LessonContent?, includeVideo: Boolean = true): AppState = AppState(
+        library = Library(courses = listOf(Course(1, "course", "Course", lessons = listOf(lesson)))),
+        contents = if (content == null) emptyMap() else mapOf(lesson.id to content),
+        local = LocalState(downloads = listOf(DownloadTask("ready", 1, listOf(lesson.id), includeVideo, DownloadStatus.READY))),
+    )
+
+    @Test fun readyMaterialsOnlySelectionDoesNotClaimVideoIsAvailableOffline() {
+        val lesson = Lesson(1, 1, 1, 1, "Video", LessonType.VIDEO, 0, "video", "https://example.test/video")
+        val video = AssetSpec("video", "https://example.test/video.mp4", AssetKind.VIDEO)
+        val content = LessonContent(1, videoUrl = video.url, downloadableVideo = true, assets = listOf(video))
+        val state = offlineState(lesson, content, includeVideo = false)
+        assertFalse(DownloadPlanner.isAvailableOffline(lesson, state))
+        val withVideo = offlineState(lesson, content)
+        assertFalse(DownloadPlanner.isAvailableOffline(lesson, withVideo))
+        assertTrue(DownloadPlanner.isAvailableOffline(lesson, withVideo.copy(local = withVideo.local.copy(
+            assets = mapOf(video.id to LocalAsset(video.id, video.url, "/video", 10)),
+        ))))
+    }
+
+    @Test fun unsupportedQuizIsOnlineEvenWhenItsEmptySelectionIsReady() {
+        val lesson = Lesson(1, 1, 1, 1, "Quiz", LessonType.QUIZ, 0, "quiz", "https://example.test/quiz")
+        val content = LessonContent(1, externalUrl = lesson.sourceUrl)
+        assertTrue(DownloadPlanner.requiresInternet(lesson, content))
+        assertFalse(DownloadPlanner.isAvailableOffline(lesson, offlineState(lesson, content)))
+    }
+
+    @Test fun readySelectionRequiresPersistedContentAndEveryRequiredAssetRegistration() {
+        val lesson = Lesson(1, 1, 1, 1, "Text", LessonType.TEXT, 0, "text", "https://example.test/text")
+        val missingContent = offlineState(lesson, null)
+        assertTrue(DownloadPlanner.hasMissingDependencies(missingContent.local.downloads.single(), missingContent))
+        val content = LessonContent(1, html = "<img src='https://example.test/teaching.png'>")
+        val missingImage = offlineState(lesson, content)
+        assertTrue(DownloadPlanner.hasMissingDependencies(missingImage.local.downloads.single(), missingImage))
+        val image = DownloadPlanner.assets(content, true).single()
+        val complete = missingImage.copy(local = missingImage.local.copy(assets = mapOf(image.id to LocalAsset(image.id, image.url, "/image", 10))))
+        assertFalse(DownloadPlanner.hasMissingDependencies(complete.local.downloads.single(), complete))
+        assertTrue(DownloadPlanner.isAvailableOffline(lesson, complete))
+        val missingCover = complete.copy(library = complete.library.copy(courses = complete.library.courses.map { it.copy(coverUrl = "https://example.test/cover.png") }))
+        assertFalse(DownloadPlanner.hasMissingDependencies(missingCover.local.downloads.single(), missingCover))
+    }
+
     @Test fun automaticPreparationDoesNotDuplicatePausedFailedOrReadyLessons() {
         val lessons = (1L..4L).map { Lesson(it, it, 1, 1, "Lesson $it", LessonType.TEXT, it.toInt(), "lesson-$it", "https://example.test/$it") }
         val course = Course(1, "course", "Course", lessons = lessons)

@@ -33,6 +33,7 @@ interface DownloadHost { val courseDownloads: CourseDownloads }
 
 internal enum class DownloadOutcome { COMPLETE, RETRY, STOPPED, FAILED }
 private class TaskStopped : CancellationException("The download was paused, removed, or its account changed.")
+private class PriorityPending : IOException()
 
 class CourseDownloads(private val context: Context, internal val repository: AcademyRepository) {
     private val workManager = WorkManager.getInstance(context.applicationContext)
@@ -50,10 +51,43 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
     /** Called by navigation; it only queues missing work and never resumes paused or failed plans. */
     suspend fun prepareCourse(courseId: Long) = planMutex.withLock {
         val state = repository.state.value
-        if (!state.signedIn || !state.local.automaticDownloads || courseId in state.local.excludedDownloadCourseIds) return@withLock
+        if (!state.signedIn) return@withLock
+        promoteCourse(courseId, DownloadPriority.OPENED)
+        if (!state.local.automaticDownloads || courseId in state.local.excludedDownloadCourseIds) return@withLock
         val course = state.course(courseId) ?: return@withLock
         val ids = DownloadPlanner.unscheduledLessons(course, state, state.local.downloadVideos)
-        if (ids.isNotEmpty()) enqueuePlan(courseId, ids, state.local.downloadVideos, automatic = true)
+        if (ids.isNotEmpty()) enqueuePlan(courseId, ids, state.local.downloadVideos, automatic = true, priority = DownloadPriority.OPENED)
+    }
+
+    /** Fill unused space after opened and explicitly selected courses, without reviving user pauses. */
+    suspend fun prepareLibrary() = planMutex.withLock {
+        val state = repository.state.value
+        if (!state.signedIn || !state.local.automaticDownloads || !state.local.saveAllEnrolledCourses) return@withLock
+        val currentCourseId = (state.local.lastLessonId ?: state.library.currentLessonId)?.let(state::lesson)?.courseId
+        for (course in state.library.courses.sortedBy { if (it.id == currentCourseId) 0 else 1 }) {
+            if (course.id in state.local.excludedDownloadCourseIds) continue
+            val current = repository.state.value
+            val ids = DownloadPlanner.unscheduledLessons(course, current, current.local.downloadVideos)
+            val priority = if (course.id == currentCourseId) DownloadPriority.OPENED else
+                current.local.downloads.filter { it.courseId == course.id }.minByOrNull { it.priority.ordinal }?.priority ?: DownloadPriority.ENROLLED
+            if (ids.isNotEmpty()) enqueuePlan(course.id, ids, current.local.downloadVideos, automatic = true, priority = priority)
+        }
+    }
+
+    private suspend fun promoteCourse(courseId: Long, priority: DownloadPriority, manual: Boolean = false) {
+        val account = repository.state.value.library.accountId
+        repository.updateLocal { local ->
+            ensureAccount(account)
+            local.copy(downloads = local.downloads.map { task ->
+                if (task.courseId != courseId) task else task.copy(
+                    priority = if (priority.ordinal < task.priority.ordinal) priority else task.priority,
+                    automatic = task.automatic && !manual,
+                )
+            })
+        }
+        val state = repository.state.value
+        state.local.downloads.filter { it.courseId == courseId && it.pausedBySettings && !it.pausedForStorage && DownloadPlanner.automaticAllowed(it, state.local) }
+            .forEach { resume(it.id, null) }
     }
 
     /** Explicitly saving a course opts it back in after removal. */
@@ -62,18 +96,34 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
         val course = state.course(courseId) ?: error("Refresh your library before saving this course.")
         val account = state.library.accountId
         repository.updateLocal { ensureAccount(account); it.copy(excludedDownloadCourseIds = it.excludedDownloadCourseIds - courseId) }
-        val ids = DownloadPlanner.unscheduledLessons(course, state, state.local.downloadVideos)
+        promoteCourse(courseId, DownloadPriority.SELECTED, manual = true)
+        repository.state.value.local.downloads.filter { it.courseId == courseId && it.status !in ACTIVE_STATUSES && it.status != DownloadStatus.READY }
+            .forEach { resume(it.id) }
+        val ids = DownloadPlanner.unscheduledLessons(course, repository.state.value, state.local.downloadVideos)
         if (ids.isNotEmpty()) enqueuePlan(courseId, ids, state.local.downloadVideos)
     }
 
-    suspend fun setAutomaticDownloads(enabled: Boolean) = planMutex.withLock {
+    suspend fun setAutomaticDownloads(enabled: Boolean) {
+        setSavingPreferences(automatic = enabled)
+        if (enabled) prepareLibrary()
+    }
+
+    suspend fun setSaveAllEnrolledCourses(enabled: Boolean) {
+        setSavingPreferences(allEnrolled = enabled)
+        if (enabled) prepareLibrary()
+    }
+
+    private suspend fun setSavingPreferences(automatic: Boolean? = null, allEnrolled: Boolean? = null) = planMutex.withLock {
         val account = repository.state.value.library.accountId
         repository.updateLocal { local ->
             ensureAccount(account)
-            local.copy(automaticDownloads = enabled, downloads = local.downloads.map { task ->
+            val settings = local.copy(automaticDownloads = automatic ?: local.automaticDownloads,
+                saveAllEnrolledCourses = allEnrolled ?: local.saveAllEnrolledCourses)
+            settings.copy(downloads = local.downloads.map { task ->
+                val allowed = DownloadPlanner.automaticAllowed(task, settings)
                 when {
-                    !enabled && task.automatic && task.status in ACTIVE_STATUSES -> task.copy(status = DownloadStatus.PAUSED, pausedBySettings = true)
-                    enabled && task.pausedBySettings -> task.copy(status = queuedStatus(local.wifiOnly, task.allowMetered), pausedBySettings = false)
+                    !allowed && task.status in ACTIVE_STATUSES -> task.copy(status = DownloadStatus.PAUSED, pausedBySettings = true)
+                    allowed && task.pausedBySettings && !task.pausedForStorage -> task.copy(status = queuedStatus(local.wifiOnly, task.allowMetered), pausedBySettings = false)
                     else -> task
                 }
             })
@@ -90,12 +140,13 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
         repository.updateLocal { ensureAccount(account); it.copy(excludedDownloadCourseIds = it.excludedDownloadCourseIds + courseId) }
         withContext(NonCancellable) {
             repository.state.value.local.downloads.filter { it.courseId == courseId }.forEach { removePlan(it.id) }
+            resumeAfterStorageChange()
         }
     }
 
     private suspend fun enqueuePlan(
         courseId: Long, lessonIds: List<Long>, includeVideo: Boolean = false,
-        allowMetered: Boolean = false, automatic: Boolean = false,
+        allowMetered: Boolean = false, automatic: Boolean = false, priority: DownloadPriority = DownloadPriority.SELECTED,
     ): String {
         val state = repository.state.value
         check(state.signedIn && state.library.accountId.isNotBlank()) { "Sign in to download your courses." }
@@ -115,6 +166,7 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
         val task = DownloadTask(
             id = UUID.randomUUID().toString(), courseId = courseId, lessonIds = selected,
             includeVideo = includeVideo, allowMetered = allowMetered, automatic = automatic,
+            priority = priority,
             status = queuedStatus(state.local.wifiOnly, allowMetered),
             currentLabel = "Preparing selected learning materials",
         )
@@ -129,31 +181,40 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
 
     suspend fun pause(id: String) {
         val account = repository.state.value.library.accountId
-        updateTask(id, account) { if (it.status in ACTIVE_STATUSES) it.copy(status = DownloadStatus.PAUSED, error = null, pausedBySettings = false) else it }
+        updateTask(id, account) { if (it.status in ACTIVE_STATUSES || it.status == DownloadStatus.PAUSED) it.copy(status = DownloadStatus.PAUSED, error = null, pausedBySettings = false, pausedForStorage = false) else it }
         workManager.cancelUniqueWork(workName(account, id))
     }
 
-    suspend fun resume(id: String) = resume(id, null)
+    suspend fun resume(id: String) = resume(id, null, manual = true)
 
-    private suspend fun resume(id: String, allowMetered: Boolean?) {
+    private suspend fun resume(id: String, allowMetered: Boolean?, manual: Boolean = false) {
         val account = repository.state.value.library.accountId
         val current = repository.state.value.local.downloads.find { it.id == id } ?: return
         if (current.status == DownloadStatus.READY) return
         val task = current.copy(
             allowMetered = allowMetered ?: current.allowMetered,
             status = queuedStatus(repository.state.value.local.wifiOnly, allowMetered ?: current.allowMetered),
-            error = null, pausedBySettings = false,
+            error = null, pausedBySettings = false, pausedForStorage = false,
+            automatic = current.automatic && !manual,
+            priority = if (manual && current.priority == DownloadPriority.ENROLLED) DownloadPriority.SELECTED else current.priority,
         )
         updateTask(id, account) { task }
         schedule(task, account, replace = true)
     }
 
-    suspend fun useMobileData(id: String) = resume(id, true)
+    suspend fun useMobileData(id: String) = resume(id, true, manual = true)
 
     /** Authentication recovery leaves manually paused downloads paused. */
     suspend fun resumeAfterSignIn() {
-        repository.state.value.local.downloads.filter { it.status == DownloadStatus.NEEDS_SIGN_IN }
-            .forEach { resume(it.id) }
+        val state = repository.state.value
+        state.local.downloads.filter { it.status == DownloadStatus.NEEDS_SIGN_IN && DownloadPlanner.automaticAllowed(it, state.local) }
+            .forEach { resume(it.id, null) }
+    }
+
+    suspend fun resumeAfterStorageChange() {
+        val state = repository.state.value
+        state.local.downloads.filter { it.pausedForStorage && DownloadPlanner.automaticAllowed(it, state.local) }
+            .forEach { resume(it.id, null) }
     }
 
     suspend fun cancel(id: String) = remove(id)
@@ -307,6 +368,15 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
                 }
             }
         }
+        repository.updateLocal { local ->
+            ensureAccount(account)
+            val current = repository.state.value
+            local.copy(downloads = local.downloads.map { task ->
+                if (task.status == DownloadStatus.READY && DownloadPlanner.hasMissingDependencies(task, current)) {
+                    task.copy(status = DownloadStatus.FAILED, error = "Some lesson content or required files are missing. Retry to finish saving this selection.")
+                } else task
+            })
+        }
         repository.state.value.local.downloads.filter { it.status in ACTIVE_STATUSES }.forEach { task ->
             ensureAccount(account)
             val work = withContext(Dispatchers.IO) { workManager.getWorkInfosForUniqueWork(workName(account, task.id)).get() }
@@ -327,6 +397,8 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
                 if (current.status !in ACTIVE_STATUSES) throw TaskStopped()
                 current.copy(status = DownloadStatus.DOWNLOADING, error = null, currentLabel = "Preparing learning materials")
             }
+            assertRunning(id, account)
+            withContext(Dispatchers.IO) { checkStorage(account, 1) }
             val assets = linkedMapOf<String, Pair<AssetSpec, MutableSet<Long>>>()
             var onlineOnly = false
             for ((index, lessonId) in task.lessonIds.withIndex()) {
@@ -340,9 +412,8 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
                     // Resolve the current verified private-playback cache capability before deciding coverage.
                     content = repository.contentFor(lessonId, force = true)
                 }
-                if (lesson.type == LessonType.EXTERNAL ||
-                    lesson.type == LessonType.VIDEO && (!task.includeVideo || !content.downloadableVideo) ||
-                    lesson.type == LessonType.AUDIO && !content.audioDownloadable) onlineOnly = true
+                if (DownloadPlanner.requiresInternet(lesson, content) ||
+                    lesson.type == LessonType.VIDEO && !task.includeVideo) onlineOnly = true
                 DownloadPlanner.assets(content, task.includeVideo).forEach { asset ->
                     val existing = assets[asset.id]
                     if (existing == null) assets[asset.id] = asset to mutableSetOf(lessonId)
@@ -462,6 +533,9 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
                 )
             }
             DownloadOutcome.COMPLETE
+        } catch (e: PriorityPending) {
+            safelySet(id, account) { it.copy(status = queuedStatus(repository.state.value.local.wifiOnly, it.allowMetered), currentLabel = "Waiting for higher-priority courses") }
+            DownloadOutcome.RETRY
         } catch (e: TaskStopped) {
             DownloadOutcome.STOPPED
         } catch (e: CancellationException) {
@@ -470,7 +544,16 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
             safelySet(id, account) { it.copy(status = DownloadStatus.WAITING_FOR_WIFI, error = "Waiting for Wi-Fi. You can allow mobile data for this download.") }
             DownloadOutcome.RETRY
         } catch (e: StorageLimitException) {
-            safelySet(id, account) { it.copy(status = DownloadStatus.PAUSED, error = e.message) }
+            safelySet(id, account) { it.copy(status = DownloadStatus.PAUSED, error = e.message, pausedForStorage = true) }
+            // Once background filling reaches capacity, avoid fetching every other course's metadata.
+            repository.updateLocal { local ->
+                ensureAccount(account)
+                local.copy(downloads = local.downloads.map { task ->
+                    if (task.automatic && task.priority == DownloadPriority.ENROLLED && task.status in ACTIVE_STATUSES)
+                        task.copy(status = DownloadStatus.PAUSED, error = e.message, pausedForStorage = true)
+                    else task
+                })
+            }
             DownloadOutcome.FAILED
         } catch (e: SourceException) {
             safelySet(id, account) { it.copy(status = if (e.authenticationRequired) DownloadStatus.NEEDS_SIGN_IN else DownloadStatus.FAILED, error = e.message) }
@@ -521,7 +604,9 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
 
     private fun assertRunning(id: String, account: String) {
         ensureAccount(account)
-        if (repository.state.value.local.downloads.find { it.id == id }?.status != DownloadStatus.DOWNLOADING) throw TaskStopped()
+        val state = repository.state.value
+        if (state.local.downloads.find { it.id == id }?.status != DownloadStatus.DOWNLOADING) throw TaskStopped()
+        if (DownloadPlanner.nextTask(state, isMetered())?.id?.let { it != id } == true) throw PriorityPending()
     }
 
     private suspend fun updateTask(id: String, account: String, update: (DownloadTask) -> DownloadTask) {

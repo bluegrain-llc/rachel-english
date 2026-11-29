@@ -66,6 +66,7 @@ class AcademyApplication : Application(), DownloadHost {
                     repository.refresh(quiet = true)
                     signInWarningShown = false
                     courseDownloads.reconcile()
+                    courseDownloads.prepareLibrary()
                 },
                 onFailure = { error ->
                     android.util.Log.w("LibraryRefresh", "Automatic library refresh will retry", error)
@@ -81,7 +82,10 @@ class AcademyApplication : Application(), DownloadHost {
     fun initialiseLibrary() = applicationScope.launch {
         try {
             repository.initialise()
-            if (repository.state.value.signedIn) courseDownloads.reconcile()
+            if (repository.state.value.signedIn) {
+                courseDownloads.reconcile()
+                courseDownloads.prepareLibrary()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

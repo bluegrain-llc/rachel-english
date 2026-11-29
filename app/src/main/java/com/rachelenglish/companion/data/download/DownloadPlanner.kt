@@ -7,13 +7,48 @@ import com.rachelenglish.companion.domain.LessonContent
 import com.rachelenglish.companion.domain.LocalAsset
 import com.rachelenglish.companion.domain.Course
 import com.rachelenglish.companion.domain.LessonType
+import com.rachelenglish.companion.domain.Lesson
+import com.rachelenglish.companion.domain.DownloadStatus
+import com.rachelenglish.companion.domain.DownloadPriority
 import com.rachelenglish.companion.domain.AppState
 import com.rachelenglish.companion.domain.orderedLessons
+import com.rachelenglish.companion.domain.lesson
 import org.jsoup.Jsoup
 import java.security.MessageDigest
 
 /** A plan contains the complete local dependencies of the selected supported capability. */
 object DownloadPlanner {
+    /** Wi-Fi-blocked work must not prevent a mobile-data selection from running. */
+    fun nextTask(state: AppState, metered: Boolean): DownloadTask? = state.local.downloads
+        .filter { it.status in setOf(DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, DownloadStatus.WAITING_FOR_WIFI) &&
+            (!state.local.wifiOnly || it.allowMetered || !metered) }
+        .minByOrNull { it.priority.ordinal }
+
+    fun automaticAllowed(task: DownloadTask, local: com.rachelenglish.companion.domain.LocalState): Boolean =
+        !task.automatic || local.automaticDownloads && (task.priority != DownloadPriority.ENROLLED || local.saveAllEnrolledCourses)
+
+    fun requiresInternet(lesson: Lesson, content: LessonContent): Boolean =
+        lesson.type == LessonType.EXTERNAL || content.externalUrl != null ||
+            lesson.type == LessonType.VIDEO && (!content.downloadableVideo || content.videoUrl.isNullOrBlank()) ||
+            lesson.type == LessonType.AUDIO && (!content.audioDownloadable || content.audioUrl.isNullOrBlank()) ||
+            lesson.type == LessonType.QUIZ && content.quiz == null
+
+    /** Validate the resolved package, including dependencies whose registration was lost. */
+    fun hasMissingDependencies(task: DownloadTask, state: AppState): Boolean =
+        task.lessonIds.any { state.lesson(it) == null || state.contents[it] == null } ||
+            assetsForTask(task, state).any { it.required && it.id !in state.local.assets }
+
+    fun isAvailableOffline(lesson: Lesson, state: AppState): Boolean {
+        if (!lesson.accessible) return false
+        val content = state.contents[lesson.id] ?: return false
+        if (requiresInternet(lesson, content)) return false
+        return state.local.downloads.any { task ->
+            task.status == DownloadStatus.READY && lesson.id in task.lessonIds &&
+                (lesson.type != LessonType.VIDEO || task.includeVideo) &&
+                assets(content, task.includeVideo).none { it.required && it.id !in state.local.assets }
+        }
+    }
+
     /** Existing plans also cover paused/failed work: browsing must never restart a user's pause. */
     fun unscheduledLessons(course: Course, state: AppState, includeVideo: Boolean): List<Long> {
         val plans = state.local.downloads.filter { it.courseId == course.id }
