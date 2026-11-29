@@ -5,6 +5,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DownloadPlannerTest {
+    @Test fun expiredSourcesMatchPrimaryMediaAndSignedPathsAcrossChangedIds() {
+        val old = AssetSpec("old", "https://old.example/old.mp4?signature=expired", AssetKind.VIDEO)
+        val fresh = AssetSpec("new", "https://new.example/new.mp4?signature=current", AssetKind.VIDEO)
+        val previous = LessonContent(1, videoUrl = old.url, downloadableVideo = true, assets = listOf(old))
+        val current = previous.copy(videoUrl = fresh.url, assets = listOf(fresh))
+        assertEquals(fresh, DownloadPlanner.replacementAsset(old, previous, current, true))
+        assertNull(DownloadPlanner.replacementAsset(old, previous, current, false))
+        val image = AssetSpec("image-old", "https://cdn.example/illustration.png?token=old", AssetKind.IMAGE)
+        val newImage = image.copy(id = "image-new", url = "https://cdn.example/illustration.png?token=new")
+        assertEquals(newImage, DownloadPlanner.replacementAsset(image, LessonContent(1, assets = listOf(image)), LessonContent(1, assets = listOf(newImage)), false))
+        assertNull(DownloadPlanner.replacementAsset(image, LessonContent(1, assets = listOf(image)), LessonContent(1, assets = listOf(newImage, newImage.copy(id = "other", url = "https://cdn.example/illustration.png?token=other"))), false))
+    }
+
+    @Test fun soundboardRecoveryKeepsNormalAndSlowRolesWhenBothUrlsChange() {
+        val old = PhraseClip("old", "Practice phrase", "https://old.example/normal.mp3", "https://old.example/slow.mp3")
+        val fresh = PhraseClip("new", old.label, "https://new.example/normal.mp3", "https://new.example/slow.mp3")
+        val previous = LessonContent(1, soundboard = listOf(old))
+        val current = previous.copy(soundboard = listOf(fresh))
+        val oldAssets = DownloadPlanner.assets(previous, false)
+        assertEquals(fresh.normalUrl, DownloadPlanner.replacementAsset(oldAssets.first { it.url == old.normalUrl }, previous, current, false)?.url)
+        assertEquals(fresh.slowUrl, DownloadPlanner.replacementAsset(oldAssets.first { it.url == old.slowUrl }, previous, current, false)?.url)
+    }
+
     @Test fun queuePrioritizesOpenedThenSelectedThenEnrolledAndSkipsWifiBlockedTasks() {
         val enrolled = DownloadTask("enrolled", 3, listOf(3), priority = DownloadPriority.ENROLLED)
         val selected = DownloadTask("selected", 2, listOf(2), priority = DownloadPriority.SELECTED, allowMetered = true)

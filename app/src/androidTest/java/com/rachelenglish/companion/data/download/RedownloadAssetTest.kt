@@ -74,12 +74,17 @@ class RedownloadAssetTest {
             repository.updateLocal { it.copy(downloads = listOf(
                 DownloadTask("auth", 1, listOf(10), status = DownloadStatus.NEEDS_SIGN_IN, error = "Sign in again"),
                 DownloadTask("manual", 1, listOf(20), status = DownloadStatus.PAUSED),
+                DownloadTask("active", 1, listOf(30)),
             )) }
-            CourseDownloads(context, repository).resumeAfterSignIn()
+            val downloads = CourseDownloads(context, repository)
+            downloads.pauseAll(forSignIn = true)
+            assertEquals(DownloadStatus.NEEDS_SIGN_IN, repository.state.value.local.downloads.single { it.id == "active" }.status)
+            downloads.resumeAfterSignIn()
             val tasks = repository.state.value.local.downloads.associateBy { it.id }
             assertTrue(tasks.getValue("auth").status in setOf(DownloadStatus.QUEUED, DownloadStatus.WAITING_FOR_WIFI))
             assertNull(tasks.getValue("auth").error)
             assertEquals(DownloadStatus.PAUSED, tasks.getValue("manual").status)
+            assertTrue(tasks.getValue("active").status in setOf(DownloadStatus.QUEUED, DownloadStatus.WAITING_FOR_WIFI))
         } finally {
             WorkManager.getInstance(context).cancelAllWorkByTag("academy-account-${DownloadPlanner.stableKey(source.account)}").result.get()
             repository.close(); context.deleteDatabase(database)
@@ -161,6 +166,10 @@ class RedownloadAssetTest {
             listOf(10L, 20L, 30L).forEach { repository.contentFor(it) }
             val private = File(directory, "${DownloadPlanner.stableKey(source.selected.id)}.asset").apply { writeText("private bytes") }
             val shared = File(directory, "${DownloadPlanner.stableKey(source.retained.id)}.asset").apply { writeText("shared bytes") }
+            val obsoleteKey = DownloadPlanner.stableKey("obsolete-signed-url")
+            val orphan = File(directory, "$obsoleteKey.part").apply { writeText("old partial") }
+            val orphanMetadata = File(directory, "$obsoleteKey.properties").apply { writeText("old validator") }
+            val retainedPartial = File(directory, "${DownloadPlanner.stableKey(source.retained.id)}.part").apply { writeText("shared partial") }
             repository.updateLocal { it.copy(
                 completedIds = setOf(10),
                 downloads = listOf(
@@ -176,6 +185,7 @@ class RedownloadAssetTest {
             CourseDownloads(context, repository).removeCourse(1)
             assertEquals(listOf("other-course"), repository.state.value.local.downloads.map { it.id })
             assertFalse(private.exists()); assertTrue(shared.exists())
+            assertFalse(orphan.exists()); assertFalse(orphanMetadata.exists()); assertTrue(retainedPartial.exists())
             assertEquals(setOf(30L), repository.state.value.local.assets.getValue(source.retained.id).lessonIds)
             assertTrue(10L in repository.state.value.local.completedIds)
         } finally {

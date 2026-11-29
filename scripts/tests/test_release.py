@@ -4,6 +4,10 @@ import tempfile
 import unittest
 import json
 import zipfile
+import base64
+import re
+import shutil
+import subprocess
 from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location("release", Path(__file__).parents[1] / "release.py")
@@ -99,6 +103,73 @@ class ReleaseTest(unittest.TestCase):
             outputs[1].write_bytes(b"different bundle from another build")
             with self.assertRaisesRegex(ValueError, "build source"):
                 release.package("v0.2.0")
+
+    def test_publish_checks_later_pages_for_version_and_android_code_rollbacks(self):
+        output = self.root / "dist/v0.2.0"
+        output.mkdir(parents=True)
+        artifacts = {}
+        for suffix in ("apk", "aab"):
+            path = output / f"rachel-english-0.2.0.{suffix}"
+            path.write_bytes(b"synthetic signed output")
+            artifacts[path.name] = release.digest(path)
+        commit = "a" * 40
+        (output / "release.json").write_text(json.dumps({"sourceCommit": commit, "tag": "v0.2.0", "artifacts": artifacts}))
+        for stable_tag, expected_error in (("v0.3.0", "Release version must increase"), ("v0.1.0", "versionCode must increase")):
+            with self.subTest(stable=stable_tag):
+                pages = [[{"tag_name": f"draft-{i}", "draft": True} for i in range(100)], [{"tag_name": stable_tag, "draft": False}]]
+
+                def command(*args, **kwargs):
+                    if args[:2] == ("git", "rev-parse"):
+                        return commit
+                    if args[:2] == ("git", "status"):
+                        return ""
+                    if args[:2] == ("git", "ls-remote"):
+                        return f"{commit}\trefs/tags/v0.2.0^{{}}"
+                    if args[0] == "sha256sum":
+                        return None
+                    if args[:2] == ("gh", "api") and args[-1].endswith("/releases?per_page=100"):
+                        self.assertIn("--paginate", args)
+                        self.assertIn("--slurp", args)
+                        return json.dumps(pages)
+                    if args[:2] == ("gh", "api") and "/contents/version.properties" in args[-1]:
+                        return json.dumps({"content": base64.b64encode(b"versionCode=3\n").decode()})
+                    self.fail(f"Unexpected publication command: {args}")
+
+                with patch.object(release, "ROOT", self.root), patch.object(release, "run", side_effect=command), \
+                        patch.object(release, "verify_apk"), patch.object(release, "verify_bundle"):
+                    with self.assertRaisesRegex(ValueError, expected_error):
+                        release.publish("v0.2.0", "owner/repo")
+
+
+@unittest.skipUnless(all(shutil.which(tool) for tool in ("keytool", "jarsigner")), "JDK signing tools required")
+class BundleSignatureTest(unittest.TestCase):
+    def test_pinned_self_signed_bundle_passes_but_appended_unsigned_dex_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = root / "synthetic.p12"
+            bundle = root / "synthetic.aab"
+            subprocess.run(["keytool", "-genkeypair", "-alias", "synthetic", "-keyalg", "RSA", "-keystore", str(store),
+                            "-storepass", "synthetic-only", "-keypass", "synthetic-only", "-dname", "CN=Synthetic regression test", "-validity", "2"],
+                           check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            with zipfile.ZipFile(bundle, "w") as archive:
+                archive.writestr("base/dex/classes.dex", b"synthetic signed code")
+            subprocess.run(["jarsigner", "-keystore", str(store), "-storepass", "synthetic-only", str(bundle), "synthetic"],
+                           check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            certificate = release.run("keytool", "-printcert", "-jarfile", str(bundle), capture=True)
+            fingerprint = re.search(r"SHA256:\s*([0-9A-F:]+)", certificate)[1].replace(":", "").lower()
+            values = {"signingCertificateSha256": fingerprint}
+            release.verify_bundle_signature(bundle, values)
+            with zipfile.ZipFile(bundle, "a") as archive:
+                archive.writestr("base/dex/classes2.dex", b"unsigned injected code")
+            with self.assertRaisesRegex(ValueError, "signature verification failed"):
+                release.verify_bundle_signature(bundle, values)
+            subprocess.run(["keytool", "-genkeypair", "-alias", "other", "-keyalg", "RSA", "-keystore", str(store),
+                            "-storepass", "synthetic-only", "-keypass", "synthetic-only", "-dname", "CN=Other synthetic signer", "-validity", "2"],
+                           check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            subprocess.run(["jarsigner", "-keystore", str(store), "-storepass", "synthetic-only", str(bundle), "other"],
+                           check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            with self.assertRaisesRegex(ValueError, "signing identity"):
+                release.verify_bundle_signature(bundle, values)
 
 
 if __name__ == "__main__":

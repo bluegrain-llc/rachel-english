@@ -7,7 +7,6 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.webkit.CookieManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
@@ -45,8 +44,8 @@ import com.rachelenglish.companion.ui.theme.AcademyTheme
 import com.rachelenglish.companion.ui.theme.AcademyLessonTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,7 +95,7 @@ private fun AcademyApp(graph: AcademyApplication) {
             } else runAction { repository.showError("No app can open this link.") }
         }
     }
-    fun signIn() = runAction { graph.courseDownloads.pauseAll(); openWebsite("https://www.rachelsenglishacademy.com/users/sign_in", true) }
+    fun signIn() = runAction { graph.courseDownloads.pauseAll(forSignIn = true); openWebsite("https://www.rachelsenglishacademy.com/users/sign_in", true) }
     fun refresh(afterSignIn: Boolean = false) {
         importFailure = null
         graph.applicationScope.launch {
@@ -105,12 +104,16 @@ private fun AcademyApp(graph: AcademyApplication) {
             catch (e: Exception) { repository.showError(e.message ?: "Could not import your courses. Try again.") }
         }
     }
-    fun signOut(remove: Boolean) = runAction {
-        graph.courseDownloads.pauseAll(); graph.playback.stop()
-        if (remove) graph.courseDownloads.removeAllMaterials()
-        suspendCancellableCoroutine { continuation -> CookieManager.getInstance().removeAllCookies { if (continuation.isActive) continuation.resume(Unit) } }
-        CookieManager.getInstance().flush()
-        repository.signOut(remove); importFailure = null; history.clear(); history.add("dashboard")
+    fun signOut(remove: Boolean) = graph.applicationScope.launch {
+        try {
+            withContext(NonCancellable) {
+                graph.courseDownloads.pauseAll(); graph.playback.stop()
+                if (remove) graph.courseDownloads.removeAllMaterials()
+                repository.source.clearSession()
+                repository.signOut(remove)
+            }
+            importFailure = null; history.clear(); history.add("dashboard")
+        } catch (e: Exception) { repository.showError(e.message ?: "Could not sign out. Try again.") }
     }
     fun openContentLink(url: String) {
         val uri = Uri.parse(url)
@@ -156,7 +159,10 @@ private fun AcademyApp(graph: AcademyApplication) {
     if (webUrl != null) {
         AcademyWebScreen(
             url = webUrl!!, signingIn = signingIn,
-            onClose = { webUrl = null; signingIn = false },
+            onClose = {
+                if (signingIn) graph.applicationScope.launch { graph.courseDownloads.resumeAfterSignIn() }
+                webUrl = null; signingIn = false
+            },
             onSignedIn = { webUrl = null; signingIn = false; refresh(afterSignIn = true) },
         )
         return

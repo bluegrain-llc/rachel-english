@@ -8,6 +8,12 @@ import org.junit.Test
 import java.util.Base64
 
 class ThinkificParserTest {
+    @Test fun standaloneMp3LinksRemainPlayableBesideEmbeddedSoundboards() {
+        val content = ThinkificParser.content(lesson(LessonType.TEXT), obj("""{"html_item":{"html_text":"<p>Listen <audio src='https://media.example.test/example.mp3'></audio></p><p><a href='https://media.example.test/extra.mp3?token=one'>Extra practice</a></p>"}}"""))
+        assertEquals(setOf("https://media.example.test/example.mp3", "https://media.example.test/extra.mp3?token=one"), content.soundboard.map { it.normalUrl }.toSet())
+        assertTrue(com.rachelenglish.companion.data.download.DownloadPlanner.assets(content, false).any { it.url.endsWith("extra.mp3?token=one") })
+    }
+
     private val parser = ThinkificParser
     private fun obj(value: String) = parser.parseObject(value)
     private fun lesson(type: LessonType) = Lesson(11, 91, 7, 5, "Practice", type, 0, "11-practice", "${ThinkificParser.ORIGIN}/courses/take/synthetic/texts/11-practice")

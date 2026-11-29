@@ -308,19 +308,25 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
                     File(directory(account), "$key.asset").delete()
                     File(directory(account), "$key.ready.properties").delete()
                 }
+                // Older metadata may no longer name a partial left by an expired source URL.
+                val retainedKeys = remainingAssetIds.map(DownloadPlanner::stableKey).toSet()
+                directory(account).listFiles().orEmpty().filter { file ->
+                    file.isFile && file.name.matches(Regex("[0-9a-f]{64}\\.(part|properties)")) &&
+                        file.name.substringBefore('.') !in retainedKeys
+                }.forEach { it.delete() }
             }
         }
     }
 
     /** Call before signing out or switching account; it never deletes saved study materials. */
-    suspend fun pauseAll() {
+    suspend fun pauseAll(forSignIn: Boolean = false) {
         val account = repository.state.value.library.accountId
         val active = repository.state.value.local.downloads.filter { it.status in ACTIVE_STATUSES }
         if (active.isEmpty()) return
         repository.updateLocal {
             ensureAccount(account)
             it.copy(downloads = it.downloads.map { task ->
-                if (task.status in ACTIVE_STATUSES) task.copy(status = DownloadStatus.PAUSED) else task
+                if (task.status in ACTIVE_STATUSES) task.copy(status = if (forSignIn) DownloadStatus.NEEDS_SIGN_IN else DownloadStatus.PAUSED) else task
             })
         }
         active.forEach { workManager.cancelUniqueWork(workName(account, it.id)) }
@@ -499,9 +505,21 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
                         refreshed = true
                         // Re-resolve an expired source URL once; never guess a hidden video URL.
                         val lessonId = lessonReferences.first()
+                        val previous = repository.state.value.contents[lessonId]
+                            ?: throw IOException("Refresh the lesson before retrying this file.")
                         val content = repository.contentFor(lessonId, force = true)
-                        asset = DownloadPlanner.assets(content, task.includeVideo).find { it.id == asset.id || it.url == asset.url }
+                        val replacement = DownloadPlanner.replacementAsset(asset, previous, content, task.includeVideo)
                             ?: throw IOException("This learning file is no longer offered for download.")
+                        if (replacement.id != asset.id) {
+                            // Partial bytes cannot be reused under a different file identity.
+                            withContext(Dispatchers.IO) {
+                                val key = DownloadPlanner.stableKey(asset.id)
+                                File(directory(account), "$key.part").delete()
+                                File(directory(account), "$key.properties").delete()
+                            }
+                            totals.remove(asset.id)
+                        }
+                        asset = replacement
                     } catch (e: IOException) {
                         // A cover is optional. Its network/storage failure must not withhold
                         // an otherwise complete study package from offline use.

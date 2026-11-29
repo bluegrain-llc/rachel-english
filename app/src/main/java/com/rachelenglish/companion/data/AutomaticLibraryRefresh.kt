@@ -3,6 +3,7 @@ package com.rachelenglish.companion.data
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
@@ -43,7 +44,9 @@ class AutomaticLibraryRefresh(
                     refreshedAt = clock()
                     retryAt = 0L
                 } catch (e: CancellationException) {
-                    throw e
+                    currentCoroutineContext().ensureActive()
+                    // A superseded repository request does not cancel this scheduler.
+                    retryAt = clock() + RETRY_INTERVAL_MS
                 } catch (e: Exception) {
                     retryAt = clock() + RETRY_INTERVAL_MS
                     onFailure(e)
