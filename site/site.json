@@ -6,14 +6,14 @@
   "schemaVersion": "1.0.0",
   "files": {
     "icon.svg": "4ca955512d48f454e28dec9aefb7a076869f694753b1f7e7b9c174bbe256543a",
-    "index.template.html": "e3ddbb0c2c8c92b20a7de5693d7ff5168badc1edf42f808830c1dd40ee1bf653",
-    "showcase-course.png": "0a1b4b55f6ca3dd828d66c2810d1ad365b30d0033d23c90c6cb365b74094d892",
-    "showcase-courses.png": "8826dd5d56af26415357b5fd2c653290601bd9aba3085065d3a7c86148fcec3f",
-    "showcase-dashboard.png": "4d047324196b2e7fd1411c6cdf18d7ccbb0417fb3f552b37c57867469137a8be",
-    "showcase-offline.png": "4745c0008ff3598fd9341ec129536849f8c3c03f1dfa5a97a4d738de7d063c41",
+    "index.template.html": "ddf3e5e03a229f3f8b882c0ad619e585f879ff280448651133e95feba7fd50ce",
+    "showcase-course.png": "cf5a943e6c89b86fe8644df10e85dc7ea230515fcdcd7f441c1f705c15e9e986",
+    "showcase-courses.png": "0395ed2edfc0d5e097315601a621b7db3fa5de1343bf8a8a7c608325b8155585",
+    "showcase-dashboard.png": "9c66d78deb0b5a5e696f78bf18f4516a7f3cdffbc32fdec431a3f73cc52fc771",
+    "showcase-offline.png": "4a75f49b313448e855149aac0bd9522ed1d872895f352a4710743b40dbaf409d",
     "showcase-practice.png": "6cd245634a6577475303a68a4d3f7a310387474e3cefc0fe88f4270279e7bfd6",
-    "showcase-quiz.png": "f38b0cb4bc4113768c70889b960a548e46476275bea0d9b011b0b1bc82764fc9",
-    "showcase-settings.png": "eb779697f1c22b79259a6edeae26c1a990b06c149583956f800760f0cefc55ca",
+    "showcase-quiz.png": "77cf84515d584a1e394219a0b024d0fad543a632bc6286ca1702d59f12a25b18",
+    "showcase-settings.png": "90615b7c865943990aaf52e7c63b197d90a814b2ecb59f5fe1a60bc1b6961eee",
     "style.css": "2148ad612850e650ad5e62fef888b5f386847bdefb9b8817ce642f4d7876ee08"
   }
 }

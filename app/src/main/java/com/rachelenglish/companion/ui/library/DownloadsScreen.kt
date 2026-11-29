@@ -77,10 +77,13 @@ fun DownloadsScreen(
                     }
                     when {
                         task.status == DownloadStatus.READY -> {
-                            val hasOnlineVideo = task.lessonIds.any { id ->
-                                state.lesson(id)?.type == LessonType.VIDEO && (!task.includeVideo || state.contents[id]?.downloadableVideo != true)
+                            val hasOnlineContent = task.lessonIds.any { id ->
+                                val lesson = state.lesson(id)
+                                val content = state.contents[id]
+                                lesson != null && content != null &&
+                                    (DownloadPlanner.requiresInternet(lesson, content) || lesson.type == LessonType.VIDEO && !task.includeVideo)
                             }
-                            Text(task.currentLabel.ifBlank { if (hasOnlineVideo) "Selected materials downloaded; some videos are not saved." else "Selected materials downloaded." }, style = MaterialTheme.typography.bodyMedium)
+                            Text(if (hasOnlineContent) "Available materials saved; some lesson content requires internet." else task.currentLabel.ifBlank { "Selected materials downloaded." }, style = MaterialTheme.typography.bodyMedium)
                         }
                         task.status == DownloadStatus.DOWNLOADING -> {
                             val total = task.totalBytes
@@ -117,6 +120,10 @@ fun DownloadsScreen(
                             }
                             if (content == null || state.lesson(id)?.type == LessonType.VIDEO && (!task.includeVideo || !content.downloadableVideo)) {
                                 Text("${state.lesson(id)?.title ?: "Selected lesson"} · ${if (content == null) "Source details not checked" else if (!task.includeVideo) "Video not selected" else "Video is not available for offline playback"}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            val lesson = state.lesson(id)
+                            if (lesson != null && content != null && DownloadPlanner.requiresInternet(lesson, content) && lesson.type != LessonType.VIDEO) {
+                                Text("${lesson.title} · Internet required", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

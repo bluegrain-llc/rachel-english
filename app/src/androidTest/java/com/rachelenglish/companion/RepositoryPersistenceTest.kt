@@ -20,6 +20,48 @@ import kotlinx.serialization.json.Json
 
 @RunWith(AndroidJUnit4::class)
 class RepositoryPersistenceTest {
+    @Test fun entireCourseListCollectionsAndCurriculaOpenAfterRestartWithoutASessionOrNetwork() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "offline-library-${UUID.randomUUID()}.db"
+        val fake = FakeSource()
+        val template = fake.loadLibrary().courses.single()
+        val library = Library("offline-student", "Student", listOf("Essentials", "Daily Plan", "All Courses").mapIndexed { index, collection ->
+            val id = index + 1L
+            template.copy(id = id, slug = "course-$id", title = "Course $id", collections = listOf(collection),
+                lessons = template.lessons.map { it.copy(id = id * 100, courseId = id) })
+        }, updatedAt = 123)
+        var online = true
+        var networkCalls = 0
+        val source = object : AcademySource {
+            override fun hasSession() = online
+            override suspend fun loadLibrary(): Library {
+                networkCalls++
+                check(online) { "No network" }
+                return library
+            }
+            override suspend fun loadContent(lesson: Lesson): LessonContent {
+                networkCalls++
+                check(online) { "No network" }
+                return LessonContent(lesson.id, html = "<p>Saved lesson ${lesson.id}</p>")
+            }
+        }
+        var repository = AcademyRepository(context, source, name)
+        try {
+            repository.initialise(); repository.refresh(); repository.contentFor(100)
+            repository.close()
+            online = false
+            val callsBeforeRestart = networkCalls
+            repository = AcademyRepository(context, source, name)
+            repository.initialise()
+            assertTrue(repository.state.value.signedIn)
+            assertEquals(library, repository.state.value.library)
+            assertEquals("<p>Saved lesson 100</p>", repository.contentFor(100).html)
+            assertEquals(callsBeforeRestart, networkCalls)
+            assertNotNull(runCatching { repository.refresh(quiet = true) }.exceptionOrNull())
+            assertEquals(library, repository.state.value.library)
+        } finally { repository.close(); context.deleteDatabase(name) }
+    }
+
     private class FakeSource(var account: String = "student-a") : AcademySource {
         override fun hasSession() = true
         override suspend fun loadLibrary() = Library(account, "Test student", listOf(Course(1, "synthetic", "Synthetic course", chapters = listOf(Chapter(10, "Part 1", 0)), lessons = listOf(Lesson(100, 200, 1, 10, "Synthetic lesson", LessonType.TEXT, 0, "100-synthetic", "https://example.com/lesson")), remoteCompletedIds = setOf(101))), updatedAt = 1)

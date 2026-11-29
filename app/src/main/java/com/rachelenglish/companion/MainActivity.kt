@@ -100,7 +100,7 @@ private fun AcademyApp(graph: AcademyApplication) {
     fun refresh(afterSignIn: Boolean = false) {
         importFailure = null
         graph.applicationScope.launch {
-            try { repository.refresh(); graph.courseDownloads.reconcile(); if (afterSignIn) graph.courseDownloads.resumeAfterSignIn() }
+            try { repository.refresh(); graph.courseDownloads.reconcile(); if (afterSignIn) graph.courseDownloads.resumeAfterSignIn(); graph.courseDownloads.prepareLibrary() }
             catch (_: CancellationException) { }
             catch (e: Exception) { repository.showError(e.message ?: "Could not import your courses. Try again.") }
         }
@@ -237,9 +237,10 @@ private fun AcademyApp(graph: AcademyApplication) {
                                     courseId = route.substringAfter(':').toLongOrNull())
                                 route == "account" -> AccountScreen(state,
                                     onAutomaticDownloads = { value -> runAction { graph.courseDownloads.setAutomaticDownloads(value) } },
-                                    onDownloadVideos = { value -> runAction { repository.updateLocal { it.copy(downloadVideos = value) } } },
+                                    onDownloadVideos = { value -> runAction { repository.updateLocal { it.copy(downloadVideos = value) }; graph.courseDownloads.prepareLibrary() } },
+                                    onSaveAllEnrolledCourses = { value -> runAction { graph.courseDownloads.setSaveAllEnrolledCourses(value) } },
                                     onWifiOnly = { value -> runAction { repository.updateLocal { it.copy(wifiOnly = value) }; graph.courseDownloads.refreshConstraints() } },
-                                    onStorageLimit = { value -> runAction { repository.updateLocal { it.copy(storageLimitBytes = value) } } },
+                                    onStorageLimit = { value -> runAction { repository.updateLocal { it.copy(storageLimitBytes = value) }; graph.courseDownloads.resumeAfterStorageChange(); graph.courseDownloads.prepareLibrary() } },
                                     onSignIn = ::signIn,
                                     onSignOut = ::signOut, onWebsite = { openWebsite(it) }, onDownloads = { navigate("offline") })
                                 else -> LibraryScreen(state, if (route == "dashboard") "My Dashboard" else route,

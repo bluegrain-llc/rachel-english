@@ -139,6 +139,9 @@ private fun CourseCard(
             if (course.description.isNotBlank()) Text(course.description, style = MaterialTheme.typography.bodyMedium)
             featuredLesson?.let { Text(it.title, style = MaterialTheme.typography.bodyLarge) }
             CourseProgress(state, course)
+            if (state.local.downloads.any { it.courseId == course.id }) {
+                Text(courseOfflineSummary(state, course), style = MaterialTheme.typography.bodySmall)
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (current != null) {
                     Button(onClick = { onLesson(current) }, modifier = Modifier.heightIn(min = 48.dp)) {

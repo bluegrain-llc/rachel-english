@@ -1,6 +1,6 @@
 # Rachel English for Android
 
-An unofficial Android companion for Rachel’s English Academy. Sign in using the Academy’s own page, browse enrolled courses in the familiar Dashboard / Essentials / Daily Plan / All Courses structure, and quietly save courses you open for offline study.
+An unofficial Android companion for Rachel’s English Academy. Sign in using the Academy’s own page, browse enrolled courses in the familiar Dashboard / Essentials / Daily Plan / All Courses structure, and quietly save courses for offline study.
 
 Your course list updates automatically while the app is open and online. The app refreshes metadata when it is more than 15 minutes old and retries temporary failures after one minute. Saved courses remain available without internet; no manual refresh is needed.
 
@@ -10,11 +10,11 @@ The app supports ordinary native video and timed captions, lesson audio, teachin
 
 Download the APK from [the latest public release](https://github.com/bluegrain-llc/rachel-english/releases/latest). Android 8.0 or later is required. Allow installation from the app used to open the APK, install, then sign in. Credentials are entered on the first-party Academy page; the app does not store your password or ship with an account session.
 
-Open a course or lesson and its available course materials are saved in the background, including supported videos. Automatic saving defaults to Wi-Fi only and a 5 GiB storage limit. There are no download dialogs or progress-page redirects during study.
+Automatic saving prioritizes courses you open, then courses you explicitly select, then other enrolled courses while space allows, including supported videos. It defaults to Wi-Fi only and a 5 GiB storage limit. Opening a course raises its pending downloads ahead of lower-priority work. There are no download dialogs or progress-page redirects during study.
 
-In **Settings & Help**, configure automatic saving, video inclusion for future downloads, Wi-Fi/mobile data, and the storage limit. **Manage offline courses** lets you save a course before travelling or remove all of its offline selections with confirmation. Removed courses stay excluded from automatic saving until you explicitly save them again. **Details** contains transfer progress, pause/resume, retry, and file repair. Turning off automatic saving pauses its active downloads; turning it back on resumes only those paused by that setting. Existing manually paused work stays paused. Recordings and study progress are kept when removing a course.
+In **Settings & Help**, turn off **Save courses automatically** for manual control, or turn off **Save all enrolled courses** to save only opened and selected courses. You can also configure video inclusion, Wi-Fi/mobile data, and the storage limit. **Manage offline courses** lets you explicitly select a course before travelling or remove all of its offline selections with confirmation. Removed courses stay excluded from automatic saving until you explicitly save them again. **Details** contains transfer progress, pause/resume, retry, and file repair. Mode changes preserve manual pauses. Background filling pauses at the storage limit and resumes when you raise the limit or remove a course. Existing materials, recordings, and study progress are kept.
 
-Once saving finishes, supported content works after restarting without internet. Android may show a silent notification while transfers run. Recording needs microphone permission.
+The course list, collection labels, and lesson outlines are stored locally after import and open without a network session. Course cards and offline management show how many lessons are fully available offline, including any activities that still need internet. Once saving finishes, supported content works after restarting without internet. Android may show a silent notification while transfers run. Recording needs microphone permission.
 
 Original videos or third-party activities without a supported offline source retain an **Open original lesson** action. A materials-only download is labelled separately from downloaded video/audio.
 

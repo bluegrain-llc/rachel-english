@@ -15,6 +15,37 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class RedownloadAssetTest {
+    @Test fun restartRejectsReadySelectionsWithMissingContentOrUnregisteredRequiredFiles() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = SyntheticSource("missing-dependencies-${UUID.randomUUID()}")
+        val database = "missing-dependencies-${UUID.randomUUID()}.db"
+        var repository = AcademyRepository(context, source, database)
+        val directory = File(context.filesDir, "downloads/${DownloadPlanner.stableKey(source.account)}").apply { mkdirs() }
+        try {
+            repository.initialise(); repository.refresh()
+            repository.contentFor(20); repository.contentFor(30)
+            val retained = File(directory, "${DownloadPlanner.stableKey(source.retained.id)}.asset").apply { writeText("intact bytes") }
+            repository.updateLocal { it.copy(downloads = listOf(
+                DownloadTask("missing-content", 1, listOf(10), status = DownloadStatus.READY),
+                DownloadTask("missing-asset-row", 1, listOf(20), status = DownloadStatus.READY),
+                DownloadTask("complete", 1, listOf(30), status = DownloadStatus.READY),
+            ), assets = mapOf(source.retained.id to LocalAsset(source.retained.id, source.retained.url,
+                retained.path, retained.length(), HttpAssetTransfer.sha256(retained), setOf(30)))) }
+            repository.close()
+            repository = AcademyRepository(context, source, database)
+            repository.initialise()
+            CourseDownloads(context, repository).reconcile()
+            val tasks = repository.state.value.local.downloads.associateBy { it.id }
+            assertEquals(DownloadStatus.FAILED, tasks.getValue("missing-content").status)
+            assertEquals(DownloadStatus.FAILED, tasks.getValue("missing-asset-row").status)
+            assertEquals(DownloadStatus.READY, tasks.getValue("complete").status)
+            assertTrue(retained.isFile)
+        } finally {
+            WorkManager.getInstance(context).cancelAllWorkByTag("academy-account-${DownloadPlanner.stableKey(source.account)}").result.get()
+            repository.close(); context.deleteDatabase(database); directory.deleteRecursively()
+        }
+    }
+
     private class SyntheticSource(val account: String) : AcademySource {
         val selected = AssetSpec("synthetic-selected", "https://example.test/selected.mp3", AssetKind.AUDIO)
         val retained = AssetSpec("synthetic-retained", "https://example.test/retained.mp3", AssetKind.AUDIO)
