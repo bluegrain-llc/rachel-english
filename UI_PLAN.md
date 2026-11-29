@@ -1,14 +1,20 @@
 # Android screen and interaction plan
 
-Read after [DESIGN.md](DESIGN.md). This specifies where each element goes, what it does, and how it behaves when data or connectivity is missing. It includes implementation decisions made during development; [UI_CONTROL_AUDIT.md](UI_CONTROL_AUDIT.md) records actual code coverage and verification separately. Code and an APK do not by themselves prove every interaction is ready.
+Read the [product context](PRODUCT.md), [app behavior](APP_BEHAVIOR.md), and [visual design system](DESIGN.md) first. This specifies where each element goes, what it does, and how it behaves when data or connectivity is missing. It includes implementation decisions made during development; [UI_CONTROL_AUDIT.md](UI_CONTROL_AUDIT.md) records actual code coverage and verification separately. Code and an APK do not by themselves prove every interaction is ready.
+
+## Current implementation — 0.4.0
+
+The current-lesson dashboard has direct collection and Offline courses shortcuts. Offline courses is also in the main drawer and opens indexed courses directly. Settings puts offline preferences before account links. Whole preference rows are actionable, answer rows expose selected state, and navigating between lessons or back to a course does not duplicate Back history. System dark appearance and system font scaling apply to native screens and lesson HTML.
+
+The automatic-saving design in APP_BEHAVIOR.md and the actual review in UI_REDESIGN_AUDIT.md take precedence over older download-selection proposals below. The original control inventory is retained for traceability.
 
 ## Shared layout
 
-Use a 56 dp minimum top bar, 16 dp horizontal content padding, 8 dp spacing increments, and 48 dp minimum interactive targets. Content and controls expand with large text. A fixed footer must reserve matching space in the scrolling content and sit above Android navigation insets.
+Use a 56 dp minimum top bar, 24 dp horizontal library content padding (16 dp in the lesson player), 8 dp spacing increments, and 48 dp minimum interactive targets. Content and controls expand with large text. A fixed footer must reserve matching space in the scrolling content and sit above Android navigation insets.
 
 On phones, the menu opens a drawer over the current screen. On wide windows, starting at a proposed 840 dp available width, show a 280–320 dp navigation or curriculum panel beside the main content. Validate that threshold with long lesson titles and large text; fall back to the drawer when the panes cannot fit. Fullscreen playback temporarily hides navigation and lesson chrome.
 
-Preserve the website's two contexts: dashboard navigation on library screens and curriculum navigation inside a course. Keep white reading surfaces, green actions, grey curriculum rows, progress indicators, and the selected lesson highlight. The current app uses a compact dark green native header, Montserrat on library screens, and Source Sans in the lesson player. Course artwork resolves to its app-private saved file when available, with a plain titled fallback if an image cannot load.
+Preserve the website's two contexts: dashboard navigation on library screens and curriculum navigation inside a course. Keep themed reading surfaces, green actions, tonal curriculum rows, progress indicators, and the selected lesson highlight. The current app uses a compact dark green native header, Montserrat library headings, Source Sans body text, and Source Sans throughout the lesson player. Course artwork resolves to its app-private saved file when available, with a plain titled fallback if an image cannot load.
 
 ## Navigation map
 

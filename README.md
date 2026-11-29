@@ -12,9 +12,11 @@ Download the APK from [the latest public release](https://github.com/bluegrain-l
 
 Automatic saving prioritizes courses you open, then courses you explicitly select, then other enrolled courses while space allows, including supported videos. It defaults to Wi-Fi only and a 5 GiB storage limit. Opening a course raises its pending downloads ahead of lower-priority work. There are no download dialogs or progress-page redirects during study.
 
-In **Settings & Help**, turn off **Save courses automatically** for manual control, or turn off **Save all enrolled courses** to save only opened and selected courses. You can also configure video inclusion, Wi-Fi/mobile data, and the storage limit. **Manage offline courses** lets you explicitly select a course before travelling or remove all of its offline selections with confirmation. Removed courses stay excluded from automatic saving until you explicitly save them again. **Details** contains transfer progress, pause/resume, retry, and file repair. Mode changes preserve manual pauses. Background filling pauses at the storage limit and resumes when you raise the limit or remove a course. Existing materials, recordings, and study progress are kept.
+In **Settings & Help**, turn off **Save courses automatically** for manual control, or turn off **Save all enrolled courses** to save only opened and selected courses. You can also configure video inclusion, Wi-Fi/mobile data, and the storage limit. **Offline courses** in the main menu and dashboard lets you open a saved course, explicitly select a course before travelling, or remove all of its offline selections with confirmation. **Manage offline courses** in Settings opens the same screen. Removed courses stay excluded from automatic saving until you explicitly save them again. **Details** contains transfer progress, pause/resume, retry, and file repair. Mode changes preserve manual pauses. Background filling pauses at the storage limit and resumes when you raise the limit or remove a course. Existing materials, recordings, and study progress are kept.
 
 The course list, collection labels, and lesson outlines are stored locally after import and open without a network session. Course cards and offline management show how many lessons are fully available offline, including any activities that still need internet. Once saving finishes, supported content works after restarting without internet. Android may show a silent notification while transfers run. Recording needs microphone permission.
+
+The app follows your system light or dark appearance. It supports larger system text and keeps a readable content width beside navigation on wide windows. The dashboard puts your current lesson first, with direct links to your collections and offline courses. Course contents returns to the course without repeating screens in Back history.
 
 Original videos or third-party activities without a supported offline source retain an **Open original lesson** action. A materials-only download is labelled separately from downloaded video/audio.
 
@@ -50,12 +52,15 @@ See [the release process](RELEASE.md) for versioning, CI, signing, publication, 
 
 ## Design and implementation
 
-- [Design description](DESIGN.md)
+- [Visual design system](DESIGN.md)
+- [Learning and offline behavior](APP_BEHAVIOR.md)
+- [Product context](PRODUCT.md)
 - [Screen and interaction plan](UI_PLAN.md)
 - [Implementation plan](IMPLEMENTATION_PLAN.md)
 - [Agent ownership](AGENT_PLAN.md)
 - [Source capabilities](SOURCE_CAPABILITIES.md)
 - [Control audit](UI_CONTROL_AUDIT.md)
+- [Redesign review and verification](UI_REDESIGN_AUDIT.md)
 - [Executed acceptance checks](ACCEPTANCE.md)
 
 The source adapter uses observed Academy course-player interfaces, which can change. Authentication errors retain existing offline material and provide sign-in recovery. The project includes bundled open-source font licences under `app/src/main/res/raw/`.

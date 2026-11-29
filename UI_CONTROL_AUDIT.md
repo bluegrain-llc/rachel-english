@@ -1,5 +1,7 @@
 # UI control implementation and verification audit
 
+For the 0.4.0 redesign review, fixes and current verification limits, see [UI_REDESIGN_AUDIT.md](UI_REDESIGN_AUDIT.md). The evidence below is the historical implementation audit.
+
 Snapshot: 28 November 2026. This maps the 67 control groups in [UI_PLAN.md](UI_PLAN.md) to the current implementation. A code path is evidence of wiring, not proof that every source, lifecycle transition, or device layout works. The original scope includes supported native offline video watching, audio, and practice; the website's file-export button is a separate source property.
 
 `Static` means the named code path was inspected. `Device` refers only to an observed automated instrumentation result, using synthetic fixtures unless explicitly stated otherwise. `Unit` refers to the observed local XML reports. `Pending` identifies verification still required. Optional controls can be deliberately absent; required gaps remain gaps until changed and checked.

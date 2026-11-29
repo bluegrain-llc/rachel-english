@@ -1,140 +1,285 @@
-# Android app design description
+---
+name: "Rachel English"
+description: "A native practice studio for enrolled Academy learners."
+colors:
+  academy-green: "#0E3327"
+  academy-accent: "#71D343"
+  academy-slate: "#36394D"
+  light-on-primary: "#FFFFFF"
+  light-primary-container: "#E7F5E3"
+  light-secondary-container: "#DCF1D3"
+  light-background: "#F4F7F4"
+  light-surface: "#FFFFFF"
+  light-surface-variant: "#EAF0EB"
+  light-on-surface-variant: "#5D6469"
+  light-container-lowest: "#FFFFFF"
+  light-container-low: "#F1F5F1"
+  light-container: "#EBF1EC"
+  light-container-high: "#E4ECE5"
+  light-container-highest: "#DDE6DF"
+  light-outline: "#718477"
+  light-outline-variant: "#DDE3DF"
+  dark-primary: "#A6D7BA"
+  dark-on-primary: "#103A29"
+  dark-primary-container: "#234E3A"
+  dark-on-primary-container: "#D1EEDB"
+  dark-secondary: "#B7CCBE"
+  dark-on-secondary: "#23382D"
+  dark-secondary-container: "#2F4439"
+  dark-on-secondary-container: "#D3E8D9"
+  dark-background: "#101713"
+  dark-surface: "#151E18"
+  dark-on-surface: "#E1E8E1"
+  dark-surface-variant: "#26342B"
+  dark-on-surface-variant: "#BDCABD"
+  dark-container-lowest: "#0B120E"
+  dark-container-low: "#19231C"
+  dark-container: "#1D2821"
+  dark-container-high: "#28332C"
+  dark-container-highest: "#333E37"
+  dark-outline: "#8C9D8F"
+  dark-outline-variant: "#415247"
+typography:
+  headline-large:
+    fontFamily: "Montserrat"
+    fontSize: "30sp"
+    fontWeight: 600
+    lineHeight: "38sp"
+  headline-medium:
+    fontFamily: "Montserrat"
+    fontSize: "25sp"
+    fontWeight: 600
+    lineHeight: "33sp"
+  headline-small:
+    fontFamily: "Montserrat"
+    fontSize: "22sp"
+    fontWeight: 600
+    lineHeight: "29sp"
+  title-large:
+    fontFamily: "Montserrat"
+    fontSize: "20sp"
+    fontWeight: 600
+    lineHeight: "28sp"
+  title-medium:
+    fontFamily: "Montserrat"
+    fontSize: "17sp"
+    fontWeight: 600
+    lineHeight: "24sp"
+  title-small:
+    fontFamily: "Montserrat"
+    fontSize: "15sp"
+    fontWeight: 600
+    lineHeight: "22sp"
+  body-large:
+    fontFamily: "Source Sans 3"
+    fontSize: "16sp"
+    fontWeight: 400
+    lineHeight: "25sp"
+  body-medium:
+    fontFamily: "Source Sans 3"
+    fontSize: "14sp"
+    fontWeight: 400
+    lineHeight: "22sp"
+  body-small:
+    fontFamily: "Source Sans 3"
+    fontSize: "12sp"
+    fontWeight: 400
+    lineHeight: "18sp"
+  label-large:
+    fontFamily: "Montserrat"
+    fontSize: "14sp"
+    fontWeight: 600
+    lineHeight: "20sp"
+  label-medium:
+    fontFamily: "Montserrat"
+    fontSize: "12sp"
+    fontWeight: 600
+    lineHeight: "18sp"
+  label-small:
+    fontFamily: "Montserrat"
+    fontSize: "11sp"
+    fontWeight: 400
+    lineHeight: "16sp"
+rounded:
+  extra-small: "6dp"
+  small: "10dp"
+  medium: "14dp"
+  large: "20dp"
+  extra-large: "24dp"
+spacing:
+  space-4: "4dp"
+  space-8: "8dp"
+  space-12: "12dp"
+  space-14: "14dp"
+  space-16: "16dp"
+  space-20: "20dp"
+  space-24: "24dp"
+  space-28: "28dp"
+components:
+  button-primary:
+    backgroundColor: "{colors.academy-green}"
+    textColor: "{colors.light-on-primary}"
+    typography: "{typography.label-large}"
+    height: "48dp"
+  button-primary-dark:
+    backgroundColor: "{colors.dark-primary}"
+    textColor: "{colors.dark-on-primary}"
+    typography: "{typography.label-large}"
+    height: "48dp"
+  button-featured:
+    backgroundColor: "{colors.academy-accent}"
+    textColor: "{colors.academy-green}"
+    height: "52dp"
+  button-tonal:
+    backgroundColor: "{colors.light-secondary-container}"
+    textColor: "{colors.academy-green}"
+    height: "48dp"
+  button-text:
+    textColor: "{colors.academy-green}"
+    typography: "{typography.label-large}"
+  search-field:
+    rounded: "{rounded.medium}"
+  course-card:
+    backgroundColor: "{colors.light-surface}"
+    rounded: "{rounded.medium}"
+    padding: "20dp"
+  featured-lesson:
+    backgroundColor: "{colors.academy-green}"
+    textColor: "{colors.light-on-primary}"
+    rounded: "{rounded.large}"
+    padding: "24dp"
+  information-panel:
+    backgroundColor: "{colors.light-surface-variant}"
+    rounded: "{rounded.medium}"
+    padding: "16dp"
+  lesson-row-selected:
+    backgroundColor: "{colors.light-primary-container}"
+    rounded: "{rounded.small}"
+    padding: "14dp"
+    height: "56dp"
+  navigation-pane:
+    backgroundColor: "{colors.light-container-low}"
+    width: "300dp"
+---
+# Design System: Rachel English
 
-Status: product design and implementation decisions, updated after authenticated source investigation on 28 November 2026. Read this first, followed by [UI_PLAN.md](UI_PLAN.md) and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). [UI_CONTROL_AUDIT.md](UI_CONTROL_AUDIT.md) separates code coverage from verified behaviour.
+## Overview
 
-Build an Android companion for studying enrolled Rachel's English Academy courses, downloading video, audio, and practice materials, and watching and practising without a connection. Keep the Academy's course structure, language, lesson sequence, and visual identity. The initial delivery is for one student's account; distribution to other students remains a separate scope decision.
+**Creative North Star: "The Practice Studio"**
 
-## Background offline saving update
+Put the next study action first, then provide a quiet place to listen, read and repeat. Forest-green focus surfaces, pale green neutrals and restrained outlined collections distinguish the current lesson from the surrounding library. The Academy’s names, original covers and bundled licensed fonts maintain recognition.
 
-The current download interaction supersedes the original manual download entry points described below and in the earlier UI plans. Automatic saving defaults to all enrolled courses, with opened courses first, explicitly selected courses next, and remaining enrolled courses last. Opening a course raises its pending priority and yields lower-priority transfers without discarding partial files. Available videos default to enabled, with Wi-Fi only and a 5 GiB limit. Background filling pauses when capacity is reached and can resume after a limit increase or course removal. Existing selections cover their lessons even when paused or failed, so navigation does not duplicate them or resume manual pauses.
+This is a native Android Compose system with system-driven light and dark appearances. Familiar Material controls carry interaction, while bounded reading widths and a persistent curriculum on wide windows keep the learner’s place. The lesson workspace switches its entire type family to Source Sans 3 for continuous reading.
 
-Settings & Help supports manual saving (automatic saving off), opened and selected courses only (all-enrolled saving off), or prioritized saving of all enrolled courses. It also contains video inclusion, network/storage preferences, and Manage offline courses. Management groups all saved selections by course, reports full-lesson offline coverage, allows explicit saving, confirms whole-course removal, and keeps transfer/repair details one level deeper. Removal persists an account-specific exclusion before deleting files, retains dependencies of other courses, and preserves recordings and study history. Explicit saving clears the exclusion, promotes background work to a manual selection, and retries incomplete plans. Disabling automatic saving pauses its active tasks; enabling it resumes only tasks paused by that setting. Android's foreground transfer notification remains silent. The complete imported library and curriculum remain local; startup validation checks both lesson metadata and required asset registrations before retaining a Ready status.
+**Key Characteristics:**
 
-## What the investigation established
+- One focused current-lesson surface above quieter browsing.
+- Montserrat hierarchy with Source Sans 3 body and lesson text.
+- Semantic light/dark surfaces and native Material interaction.
+- Bounded content widths and a persistent wide-window curriculum.
 
-The signed-in website has three main learning collections: Essentials, Daily Plan, and All Courses. Its dashboard emphasises My Current Lesson and My Latest Activity. The lesson player combines a curriculum, lesson content, and Complete & Continue.
+This system records the implemented 0.4.0 Android app. Native dimensions in the frontmatter use dp and typography uses sp; these are Android units, not browser CSS. Heights on interactive components are minimums. Component token entries describe the light variant unless named dark; the app selects paired semantic roles at runtime. Durable learning, offline and source constraints live in [APP_BEHAVIOR.md](APP_BEHAVIOR.md), with product context in [PRODUCT.md](PRODUCT.md).
 
-| Inspected area | Observed behaviour | Design consequence |
-| --- | --- | --- |
-| Essentials Module 1 | 90 lessons, 12 sections; 28 video, 22 audio, 37 text, 3 quiz items | Preserve mixed lesson types and their order. A text item can contain an interactive soundboard. |
-| Daily Plan Unit 1 | 45 lessons across 9 sections | Display the Daily Plan as its actual units and sections. |
-| Pronunciation Foundation and Consonants | Mixed text, audio, and video; Consonants also has quizzes | Keep one lesson framework across collections. |
-| Soundboard sample | 12 phrases with separate normal and slow MP3 recordings | Preserve phrase order and both original recordings. |
-| Repetition audio sample | Visible Download action and download-enabled metadata | Support offline audio. A 1 KiB range request succeeded; the full sample is about 28 MiB. |
-| Website video export controls | Six sampled videos have the website's download/export button disabled | Preserve that source flag separately; it does not determine whether an ordinary playback source supports private in-app caching. |
-| Native video playback source | The inspected original viewer exposed ordinary unprotected, public, completed Wistia MP4 variants; a normal range GET returned HTTP 206 with video/mp4 | Resolve supported native playback sources and save selected video inside the app for offline watching. Protected or unsupported sources retain the original online viewer fallback. |
-| Timed captions | A declared caption language's normal VTT endpoint returned a WEBVTT document with real cue timestamps | Attach actual timed tracks when available; a plain transcript is not a timed caption track. |
-| Quiz sample | Five questions, choices, explanations, and embedded audio are structured data | Import supported question types, their media, and verified grading information for native offline practice. |
-| Recording challenge | Instructions to record, listen, and reflect | Provide local recording and comparison playback. |
-| Daily Plan Unit 9 | Multimedia items include an embedded Google Form | External forms remain online; local practice logging is a separate function. |
-| Progress instructions | Completion is explicitly saved with Complete & Continue | Opening, downloading, or playing a lesson must not silently complete it. |
-| Community | Separate Circle website | Open the existing community online. |
+Implementation authority: [AcademyTheme.kt](app/src/main/java/com/rachelenglish/companion/ui/theme/AcademyTheme.kt), [AcademyComponents.kt](app/src/main/java/com/rachelenglish/companion/ui/components/AcademyComponents.kt), the library and lesson components, and [MainActivity.kt](app/src/main/java/com/rachelenglish/companion/MainActivity.kt). Direction provenance: grounded practice studio, candidate 7, seed `1ddb21c7d2df90ac`; see the [surface contract](.impeccable/surfaces/m-rachelenglish-companion-mainactivity-kt-f7eb2c8c.md). No catalog world or approved composition supplied this system.
 
-These are representative source checks, not an audit of every video or proof of Android offline playback. Read-only library discovery subsequently found 44 enrolled courses and 7,004 curriculum items. The [source capability report](SOURCE_CAPABILITIES.md) records the scope and native-video evidence. No quiz answers were submitted and no Complete & Continue controls were pressed during source investigation. Opening lessons may update the website's activity records or initialise a quiz attempt.
+## Colors
 
-## Visual design
+Deep forest establishes focus; quiet green neutrals support long reading in both appearances. Frontmatter values are normative.
 
-Use the website as the reference, with small changes for Android touch interaction:
+### Primary
 
-- White content surfaces, light grey curriculum panels, thin dividers, restrained shadows, and the original course covers when available.
-- Dark green headings and primary actions. The dashboard's measured colours include dark green `#0E3327` and bright green `#71D343`. Use bright green for accents with readable dark text, rather than small white text.
-- Match the lesson player's measured slate text `#36394D` and curriculum background `#F2F3F5`; keep its typography distinct from the dashboard rather than applying the dashboard style everywhere.
-- Montserrat on dashboard and collection screens; the Source Sans family in the lesson player, matching the inspected website's typography. The implementation bundles licensed Montserrat and Source Sans 3 resources for offline use.
-- Keep familiar labels: My Dashboard, Essentials, Daily Plan, All Courses, My Current Lesson, My Latest Activity, Go to Dashboard, and Complete & Continue.
-- Preserve educational illustrations, transcripts, emphasis, lists, and phrase tables when they convey lesson content. A large dashboard welcome illustration becomes a compact welcome block so the current lesson is easy to reach.
-- Support large text, screen readers, system insets, and touch targets of at least 48 dp. Meaning must not depend on colour alone.
+- **Academy Forest** (`academy-green`): light primary and secondary roles, the contextual top bar, and the current-lesson focus surface in both appearances. White content is used on the fixed forest surfaces.
+- **Pale Forest** (`dark-primary` / `dark-on-primary`): dark-appearance primary controls and headings.
+- **Study Green** (light/dark primary-container pairs): selected curriculum rows and selected quiz choices. Light on-primary-container resolves to Academy Forest.
 
-Phones use a single content column and a curriculum drawer, like the website's mobile lesson player. Tablets and wide windows show the curriculum beside the lesson; the current adaptive threshold is 840 dp. A compact dark green native header keeps the Academy name and navigation available. There is no new bottom navigation system to learn. Large-text and landscape fit remain explicit verification requirements.
+### Secondary
 
-## Navigation and information architecture
+- **Quiet Sage** (light/dark secondary-container pairs): supporting tonal actions and selected navigation. The light scheme shares Academy Forest as its secondary; the dark scheme has explicit secondary and on-secondary roles.
 
-The main navigation contains My Dashboard, Essentials, Daily Plan, All Courses, Downloads, Community, Live Events, and Account & Help. Downloads is the principal addition to the website's learning navigation.
+### Tertiary
 
-The lesson player has its own curriculum drawer. It contains Go to Dashboard, the course title and progress, lesson-title search, expandable sections, and lesson rows. On a wide screen this becomes a persistent left panel.
+- **Academy Bright Green** (`academy-accent`): featured study action with Academy Forest content. The same pair supplies tertiary/on-tertiary in both appearances.
 
-Community and Live Events open their existing website destinations. Account & Help contains the Academy website, account, subscription, and support links plus the app's download preferences and sign-out action. Ancillary website pages remain reachable through Open Academy website; do not manufacture native instructor, promotions, or billing screens without verified destinations and data.
+### Neutral
 
-Navigation preserves the selected collection, expanded section, list position, lesson scroll position, and playback position. Android Back dismisses an overlay first, then returns through the navigation history. Go to Dashboard is an explicit shortcut, independent of Back.
+- **Cool Reading Ground** (light background/surface/container family): white reading surfaces, progressively stronger pale green containers and subtle dividers. Academy Slate supplies light on-background and on-surface.
+- **Dark Reading Ground** (dark background/surface/container family): near-black green reading surfaces with pale text and quieter secondary text.
+- **Boundary Greens** (outline/outline-variant pairs): distinguish fields and outlined collections without making every container equally prominent.
+- Standard error and other unoverridden roles come from the installed Material 3 color scheme; they are not new Academy palette primitives.
 
-## Core learning behaviour
+**The Focus Rule.** Reserve the solid forest focus surface and bright-green study action for the featured current lesson; use quieter surfaces for supporting course browsing.
 
-### Courses and lessons
+## Typography
 
-Import stable course, section, and lesson identifiers, titles, ordering, content types, prerequisites, and release/access state. Keep the website's displayed labels, even when a source slug has an unexpected name. Search uses the imported titles and works offline for indexed courses.
+**Display/Heading Font:** bundled Montserrat, regular and semibold.
+**Body Font:** bundled Source Sans 3, regular and semibold.
+**Lesson Font:** Source Sans 3 for every inherited role through `AcademyLessonTheme`.
 
-Course cards open their current or first eligible lesson. A labelled Course contents action opens the overview. The overview presents the full ordered curriculum and a Download materials action. Already indexed but unavailable lessons remain visible with a reason; cached titles must not imply access.
+The pairing keeps navigation and course hierarchy deliberate while supporting sustained reading. The app bundles font resources for offline use; there is no network font dependency.
 
-### Watching and listening
+### Hierarchy
 
-Selected supported videos and audio play from app-private local storage after download, including after an offline restart. Native video uses a validated ordinary MP4 playback source and actual VTT tracks when present. Online playback uses the same native source when supported, with the original lesson viewer as a fallback. There is no video share/export action, DRM bypass, or change to the website's export controls.
+The frontmatter mirrors the explicit Material role overrides. Headlines step from large through small; titles handle screen chrome, cards and sections; body sizes handle reading, summaries and supporting information; labels carry compact status and controls. `ScreenHeading` uses headline-medium, `SectionTitle` headline-small, the contextual bar title-medium, and course-card titles title-large. No custom display role is established; do not elevate inherited Material display defaults into a separate Academy system.
 
-Audio has play/pause, seeking, elapsed/duration time, speed selection, and repeat. Video has native playback, seeking, fullscreen, and controls for provided timed captions. Existing repetition tracks keep their built-in pauses and repetitions. A user's added repeat setting defaults to off.
+**The Reading Rule.** Use the bundled Source Sans family throughout the lesson workspace, including its headings and controls.
 
-Only one audio source plays at a time. Background lesson audio has Android media controls and an in-app mini-player only while playback exists. Normal lesson navigation pauses video; background video playback is outside the initial scope.
+## Layout
 
-### Soundboards and recording
+The shell centers a content region capped at 920 dp. Lesson content narrows to 760 dp; sign-in narrows to 600 dp. At a signed-in window width of 840 dp or more, a 300 dp navigation/curriculum pane sits beside content. Smaller windows use a modal drawer capped at 360 dp. There is no bottom navigation bar.
 
-Show phrase text followed by Normal and Slow playback controls. Slow uses the supplied slow recording. Tapping a playing clip stops it; tapping another clip stops the first and starts the selected clip. Optional repeat is an explicit setting, not an automatic behaviour change.
+Library, course, offline and settings screens share horizontal 24 dp and vertical 28 dp list padding, with 20 dp between principal blocks. Course-card interiors use 20 dp; the featured lesson uses 24 dp; lesson reading uses 16 dp. Compact gaps use the frontmatter spacing scale. Flow rows wrap supporting controls rather than forcing a fixed action row.
 
-A Record yourself action opens a focused recording panel associated with the current lesson or phrase. It offers record, stop, listen to original, listen to recording, and delete. Request microphone access when Record is first used. Recordings remain on the device unless the user explicitly exports one. No automatic upload or invented pronunciation score is shown.
+Interactive actions generally use at least 48 dp; curriculum rows use at least 56 dp and the featured action at least 52 dp. Lesson content scrolls between its contextual header and completion footer. The download-selection dialog is capped at 640 dp and 92% window height, with a scrollable selection region and reachable action footer. The shell handles system drawing insets and keyboard insets. Font scaling, landscape and wide windows remain verification cases.
 
-### Quizzes
+## Elevation & Depth
 
-Supported quizzes retain question order, wording, media, choices, and explanations. Selecting an answer enables Confirm; confirmation records the local answer and shows available feedback. Next advances to the following question. Finish practice saves a local result. Retry creates a new local attempt without deleting previous results.
+Depth comes mainly from semantic surface tones and thin outlines. Ordinary course and recent-activity cards use a 1 dp outline-variant stroke. The transfer-details card uses Material card elevation (1 dp). The lesson header uses tonal elevation (1 dp), the mini-player uses tonal elevation (3 dp), and the download-selection dialog uses tonal elevation (4 dp). The lesson completion footer uses shadow elevation (4 dp) to separate a persistent action from scrolling content. Native Material supplies dialog, menu and control state treatments.
 
-Official quiz submission, grades, certificates, and prerequisite fulfilment are distinct from local practice. Unsupported quiz types open the original lesson online. Offline quizzes require the complete question package and all required media.
+**The Native Depth Rule.** Use semantic surfaces and Material elevation at functional boundaries; keep course browsing quiet rather than adding ornamental shadows.
 
-## Download behaviour
+## Shapes
 
-Allow selection by lesson, section, or course. Audio and practice materials are the base selection. When selected lessons include video, offer Include videos where offline playback is available without requiring each video to have been opened first. This is the user's download intent; the planner resolves each video's actual capability before transfer and reports any unavailable portion. Display selected lesson counts and known size or Size not yet known, then the verified resulting coverage.
+The theme defines five rounded-corner roles: extra-small through extra-large, with exact values in the frontmatter. Outlined cards and search fields use medium corners; information panels also use medium; the featured focus surface and download-selection dialog use large; selected lesson rows use small. Material controls retain their native capsule and state shapes. Icons are native Material vectors, not decorative text glyphs.
 
-A download follows Queued → Downloading → Ready, with explicit Paused, Failed, Needs sign-in, and Waiting for Wi-Fi states. Ready means every required asset for the resolved selection is present and validated. If video was omitted or a compatible source could not be resolved, say which materials were saved and which remain online. Never describe a partial course as fully available offline. Website download-button settings are not used as a blanket offline-video restriction.
+The implemented theme is authoritative over the direction brief’s provisional corner range. Original covers retain their own geometry and are fitted into the available area.
 
-Use Wi-Fi only by default, with an explicit per-download override. Downloads support progress, pause/resume, cancellation, retry, and removal. Protect downloaded lessons from ordinary streaming-cache eviction. Include course artwork and learning dependencies when saving a selection. Shared assets are deleted only when nothing else references them. Removing course materials does not delete recordings or learning history. The selection dialog scrolls its information and lesson list while keeping its action footer reachable.
+## Components
 
-If storage runs out, pause and explain the required action. If a URL expires, refresh it through the authenticated source before retrying. A `HEAD` probe failed for the sample CDN file while a range `GET` succeeded, so size detection and resumability must not depend on `HEAD` support.
+### Buttons
 
-## Offline and progress rules
+Native Material filled buttons carry the principal action; outlined, tonal and text variants support secondary choices. Semantic primary/on-primary pairings adapt to appearance. The featured action uses bright green with forest content. Minimum heights are specified in Layout. Native ripple, focus, pressed and disabled states remain Material behavior; there is no app-defined hover animation or custom transition duration.
 
-The app must cold-start into downloaded learning content in airplane mode. Cached content does not wait for login or a network timeout. Online-only actions explain that internet is needed; they do not fail silently.
+### Cards / Containers
 
-Store explicit local completions, playback positions, recordings, quiz attempts, and practice logs immediately. Complete & Continue records local study completion and moves to the next eligible lesson. At the end of a course it opens the course overview with the actual completion result.
+Course cards are quiet outlined reading surfaces with medium corners, title, real progress, optional offline coverage and wrapping actions. Recent activity uses the same surface/outline treatment with a smaller interior. The featured current lesson uses a solid forest surface, white foreground, a bright full-width study action and a quieter Course contents action. Information panels use surface-variant, an information icon, readable text and an optional recovery action.
 
-Maintain the imported Academy progress separately from local study progress. Label device-only changes On this device. A Pending Academy sync indicator is allowed only after a working write-back integration exists; unavailable sync must say Academy sync unavailable. Preserve the website's quiz and prerequisite rules for official completion. Downloads and local quiz practice do not automatically satisfy them.
+### Inputs / Fields
 
-If official synchronisation becomes available, send explicit user actions through a durable queue, deduplicate retries, and reconcile remote changes without silently erasing local work. Do not treat network loss as sign-out or erase downloads because a session cannot be refreshed offline. Download retention after entitlement expiry must follow a verified school policy rather than an invented expiry period.
+`StudySearchField` is a full-width, single-line outlined field with medium corners, a search icon and a conditional clear action. Visible labels identify its purpose. Material supplies focused, disabled and error treatment. Account and download settings reuse native fields, switches and dialogs; do not substitute custom visual controls for these stateful primitives.
 
-## Every visible control has a purpose
+### Navigation
 
-Every control specified in [UI_PLAN.md](UI_PLAN.md) must have a real handler, meaningful state, and visible outcome. In production, omit optional controls whose capability is unavailable. Retain a disabled control only when its reason is useful and shown beside it.
+The shared contextual top bar remains forest with white title and icons in both appearances. Its title truncates to one line. The main menu uses native selected drawer items; lesson mode replaces it with searchable curriculum and expandable sections. Selected lesson rows use primary-container, an explicit selected semantic and completion icons with text labels. A course-return action remains in the lesson header, and Go to Dashboard remains in curriculum navigation.
 
-No mock progress, fabricated course counts, decorative charts, dead search fields, placeholder notifications, empty social feeds, or unsupported download buttons. Educational images and course artwork are content, not evidence of an implemented feature. Errors offer an action that can actually recover the current condition.
+### Lesson Practice
 
-## Integration boundaries
+Audio controls, phrase soundboards and recordings use bounded native cards, wrapping actions and meaningful playback states. Source Sans 3 carries the entire workspace. Quiz choices use an outlined card, checkbox or radio semantics, and a primary-container selection with a stronger primary outline. Local completion and practice status remain explicit; the persistent non-quiz completion action includes the Academy sync limitation.
 
-The authenticated website provides readable course-player JSON and structured lesson resources. The current implementation uses the real first-party WebView session for this personal account connector. It verifies the parsed account identity before importing courses; cookie presence alone is insufficient. These are internal website endpoints, not a stable public API contract, so failures must remain recoverable and cached learning must remain available.
+## Do's and Don'ts
 
-Thinkific's documented OAuth integration requires installation on the school before students can authorise it. That remains an alternative if school cooperation is available, rather than a prerequisite invented for personal website-session access. The Android sign-in, refresh, and offline-return journeys must be verified against the actual build. A desktop export/import path would not fulfil direct in-app downloading by itself.
+### Do:
 
-The source keeps the website's video-export flag as `sourceVideoDownloadEnabled`, separate from `downloadableVideo`, which describes a verified private native playback/cache source. Resolve only ordinary supported unprotected media and real caption tracks, keep files inside the account-scoped app storage, and retain an honest fallback when resolution fails.
+- **Do** use semantic Material color roles so light and dark appearances remain coherent.
+- **Do** preserve original cover proportions and educational content; ordinary course covers use fit rather than decorative cropping.
+- **Do** retain headings, selected-state semantics, descriptive control labels and readable status text alongside color.
+- **Do** let controls wrap and content scroll under font scaling and narrow or landscape windows.
+- **Do** use native Material ripple, focus and disabled states rather than inventing a parallel control system.
 
-The Academy's terms restrict redistribution and use of its branding. This design remains personal account access; a public product requires a separate agreement. Official progress writes and external form submission remain separate capabilities and are not inferred from successful local practice.
+### Don't:
 
-## Design acceptance criteria
+- **Don't** present partial downloads or local practice as complete offline coverage or official Academy progress.
+- **Don't** replace the bundled fonts, recognizable collection names or original course covers with decorative substitutes.
+- **Don't** introduce dashboard display typography into the lesson reading workspace.
+- **Don't** publish paid lesson material or live account details in public screenshots; use labelled synthetic samples.
 
-1. A website user recognises the collections, curriculum, lesson content, and completion action without learning a new course hierarchy.
-2. Every visible control is covered by the interaction inventory and has loading, unavailable, error, and success behaviour where relevant.
-3. A complete selected study section containing supported video, audio, teaching text/images, soundboard variants, and supported quiz media can be downloaded, opened after an app restart in airplane mode, watched, practised, and completed locally.
-4. Offline video playback, seeking, fullscreen, and supplied timed captions are verified using real downloaded assets. Any unavailable video and external forms are clearly distinguished from downloaded content; one successful sample does not establish every source variant.
-5. Official Academy completion is never represented by an unsynchronised local practice result.
-6. No credentials, cookies, tokens, or copied paid course packages are stored in this repository.
-
-## Reference sources
-
-- [Academy dashboard](https://www.rachelsenglishacademy.com/enrollments) and authenticated lesson pages inspected in the separate research browser.
-- [Essentials Module 1 public curriculum](https://www.rachelsenglishacademy.com/courses/accent-essentials-1).
-- [Academy overview and downloadable audio](https://rachelsenglish.com/academy/).
-- [Academy terms](https://www.rachelsenglishacademy.com/pages/terms).
-- [Thinkific OAuth authorisation](https://support.thinkific.dev/hc/en-us/articles/4422658129175-OAuth-Authorization).
-- [Thinkific mobile FAQ](https://support.thinkific.com/hc/en-us/articles/10114502955671-Mobile-App-FAQ-Frequently-Asked-Questions): downloadable individual materials are distinct from full offline course delivery.
-- [Current source capability report](SOURCE_CAPABILITIES.md): enrolled catalogue, native MP4/VTT evidence, source flag separation, and verification boundaries.
+Evidence: final synthetic captures are under `.impeccable/review/{phone,phone-dark,phone-large,tablet,landscape}/showcase` with corresponding contact sheets. Public showcase rasters are unmodified Android screenshots of original synthetic sample material. [The provenance manifest](artifacts/verification/ui-redesign-showcases.json) records their capture method, source hashes and asset hashes. No generated illustration assets are part of this visual system. The sidecar’s self-contained browser snippets illustrate native components using numeric dp/sp-to-px translations; Compose remains authoritative for state rendering and sizing. No synthesized tonal ramps or custom motion tokens are introduced. Historical website evidence and the original behavior contract remain in APP_BEHAVIOR.md and Git history.
