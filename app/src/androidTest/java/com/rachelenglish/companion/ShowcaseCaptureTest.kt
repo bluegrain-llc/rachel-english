@@ -78,6 +78,15 @@ class ShowcaseCaptureTest {
                 assets = mapOf("sample" to LocalAsset("sample", "https://example.test/sample", "/sample", 186 * 1024 * 1024)),
                 excludedDownloadCourseIds = setOf(2),
                 quizAttempts = listOf(QuizAttempt("sample-answer", 103, answers = mapOf(301L to listOf(403L)), confirmed = setOf(301)))))
+        val videoFile = File(context.cacheDir, "showcase-video-${UUID.randomUUID()}.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("synthetic-video.mp4").use { input ->
+            videoFile.outputStream().use { output -> input.copyTo(output) }
+        }
+        val videoLesson = Lesson(106, 206, 1, 10, "Watch, then practise", LessonType.VIDEO, 3, "watch", "https://example.test/watch")
+        val videoContent = LessonContent(106, videoUrl = videoFile.path, downloadableVideo = true)
+        val videoState = state.copy(library = state.library.copy(courses = listOf(course.copy(lessons = course.lessons + videoLesson), next, listening)),
+            contents = state.contents + (106L to videoContent))
+        val videoScreens = setOf("video", "video-active", "video-fullscreen")
         val database = "showcase-${UUID.randomUUID()}.db"
         val repository = AcademyRepository(context, object : AcademySource {
             override fun hasSession() = true
@@ -97,7 +106,8 @@ class ShowcaseCaptureTest {
                     val wide = maxWidth >= 840.dp
                     Row(Modifier.fillMaxSize()) {
                     if (wide && screen !in listOf("signin", "import-error", "recording")) AcademyNavigationPane {
-                        if (screen in listOf("practice", "quiz")) AcademyLessonTheme { CurriculumMenu(state, if (screen == "quiz") lessons[2] else lessons[1], {}, {}, {}) }
+                        if (screen in videoScreens) AcademyLessonTheme { CurriculumMenu(videoState, videoLesson, {}, {}, {}) }
+                        else if (screen in listOf("practice", "quiz")) AcademyLessonTheme { CurriculumMenu(state, if (screen == "quiz") lessons[2] else lessons[1], {}, {}, {}) }
                         else MainMenu(when (screen) { "courses" -> "All Courses"; "settings", "storage-dialog" -> "account"; "offline" -> "offline"; else -> "dashboard" }, {}, {})
                     }
                     Box(Modifier.weight(1f)) {
@@ -106,7 +116,7 @@ class ShowcaseCaptureTest {
                             "dashboard", "signin", "import-error" -> "Rachel’s English Academy"
                             "courses" -> "All Courses"
                             "course" -> "Course contents"
-                            "practice", "quiz" -> "Lesson & practice"
+                            "practice", "quiz", "video", "video-active", "video-fullscreen" -> "Lesson & practice"
                             "settings", "storage-dialog" -> "Settings & Help"
                             "details" -> "Offline details"
                             else -> "Offline courses"
@@ -119,6 +129,7 @@ class ShowcaseCaptureTest {
                                     "dashboard" -> LibraryScreen(state, "My Dashboard", {}, {}, onNavigate = {})
                                     "courses" -> LibraryScreen(state, "All Courses", {}, {})
                                     "course" -> CourseScreen(state, course, {})
+                                    "video", "video-active", "video-fullscreen" -> AcademyLessonTheme { LessonScreen(videoState, videoLesson, videoContent, repository, playback, {}, {}, onBack = {}) }
                                     "quiz" -> AcademyLessonTheme { LessonScreen(state, lessons[2], quizContent, repository, playback, {}, {}, onBack = {}) }
                                     "practice" -> AcademyLessonTheme { LessonScreen(state, lessons[1], content, repository, playback, {}, {}, onBack = {}) }
                                     "settings", "storage-dialog" -> AccountScreen(state, {}, {}, {}, {}, onDownloads = {})
@@ -139,12 +150,22 @@ class ShowcaseCaptureTest {
             }
             val output = File(context.getExternalFilesDir(null), "showcase").apply { mkdirs() }
             val screens = listOf("dashboard", "courses", "course", "practice", "quiz", "settings", "offline") +
-                if (InstrumentationRegistry.getArguments().getString("reviewScreens") == "true") listOf("signin", "import-error", "recording", "details", "storage-dialog") else emptyList()
+                if (InstrumentationRegistry.getArguments().getString("reviewScreens") == "true") listOf("signin", "import-error", "recording", "details", "storage-dialog", "video", "video-active", "video-fullscreen") else emptyList()
             val requestedScreen = InstrumentationRegistry.getArguments().getString("captureScreen")
             for (name in requestedScreen?.let(::listOf) ?: screens) {
-                compose.runOnIdle { screen = name }
+                compose.runOnIdle { if (name in videoScreens) playback.stop(); screen = name }
                 compose.waitForIdle()
-                if (name == "settings") compose.onNodeWithContentDescription("Save courses automatically").performScrollTo()
+                if (name == "settings") compose.onNodeWithText("Save courses automatically").performScrollTo()
+                if (name in videoScreens) {
+                    compose.onNodeWithText("Play video").assertDoesNotExist()
+                    compose.onNodeWithContentDescription("Play video").performScrollTo().assertIsDisplayed()
+                    if (name != "video") {
+                        compose.onNodeWithContentDescription("Play video").performClick()
+                        compose.waitUntil(10000) { playback.state.value.playing && playback.state.value.positionMillis > 100 }
+                        withContext(Dispatchers.Main) { playback.pause() }
+                        if (name == "video-fullscreen") compose.onNodeWithText("Fullscreen").performScrollTo().performClick()
+                    }
+                }
                 if (name == "courses") compose.onNodeWithText("Search courses").assertIsDisplayed()
                 if (name == "course") {
                     val section = hasContentDescription("Everyday practice, expanded")
@@ -169,6 +190,7 @@ class ShowcaseCaptureTest {
             withContext(Dispatchers.Main) { playback.release() }
             repository.close()
             context.deleteDatabase(database)
+            videoFile.delete()
         }
     }
 }

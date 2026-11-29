@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.ui.semantics.Role
@@ -19,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -248,7 +250,7 @@ private fun Soundboard(
                                 OutlinedButton(onClick = {
                                     selected = phrase
                                     if (playing) playback.stop() else playback.play(url, "${phrase.label} · $variant", lesson.id, repeat)
-                                }, enabled = available, modifier = Modifier.semantics { contentDescription = "${phrase.label}: ${if (playing) "Stop" else "Play"} $variant recording" }) { Text(if (playing) "Stop $variant" else "Play $variant") }
+                                }, enabled = available, modifier = Modifier.semantics { contentDescription = "${phrase.label}: ${if (playing) "Stop" else "Play"} $variant recording" }) { Text(if (playing) "Stop $variant" else "Play $variant", modifier = Modifier.clearAndSetSemantics {}) }
                                 if (!available) Text("$variant: download required", style = MaterialTheme.typography.labelSmall)
                             }
                         }
@@ -265,22 +267,37 @@ private fun Soundboard(
 private fun NativeVideo(url: String, lesson: Lesson, repository: AcademyRepository, playback: PlaybackController, online: Boolean) {
     val player by playback.state.collectAsState()
     var fullscreen by rememberSaveable(lesson.id) { mutableStateOf(false) }
-    if (!online && repository.localFile(url) == null) {
-        Text("Video requires a download before offline playback.")
-        return
+    val active = player.url == url && player.video
+    val available = online || repository.localFile(url) != null || java.io.File(url).isFile
+    if (!fullscreen) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color.Black)) {
+            AndroidView(
+                modifier = Modifier.matchParentSize(),
+                factory = { PlayerView(it).apply {
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                } },
+                update = { view ->
+                    view.useController = active
+                    view.player = if (active) playback.player() else null
+                    view.setShowSubtitleButton(active && player.hasCaptions)
+                },
+                onRelease = { it.player = null },
+            )
+            if (!active) {
+                FilledIconButton(
+                    onClick = { playback.play(url, lesson.title, lesson.id, video = true) },
+                    enabled = available,
+                    modifier = Modifier.align(Alignment.Center).size(72.dp),
+                ) {
+                    Icon(Icons.Outlined.PlayArrow, contentDescription = "Play video", modifier = Modifier.size(40.dp))
+                }
+            }
+        }
     }
-    if (player.url != url) {
-        Button(onClick = { playback.play(url, lesson.title, lesson.id, video = true) }) { Text("Play video") }
-    } else {
-        if (!fullscreen) AndroidView(
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-            factory = { PlayerView(it).apply { useController = true } },
-            update = { view ->
-                view.player = playback.player()
-                view.setShowSubtitleButton(player.hasCaptions)
-            },
-            onRelease = { it.player = null },
-        )
+    if (!available) Text("Video requires a download before offline playback.")
+    if (active) {
         TextButton(onClick = { fullscreen = true }) { Text("Fullscreen") }
         player.error?.let { message ->
             Text(message, color = MaterialTheme.colorScheme.error)
@@ -291,7 +308,7 @@ private fun NativeVideo(url: String, lesson: Lesson, repository: AcademyReposito
         Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column {
                 TextButton(onClick = { fullscreen = false }) { Text("Close fullscreen") }
-                AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { PlayerView(it).apply { useController = true } }, update = { view ->
+                AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { PlayerView(it).apply { useController = true; setBackgroundColor(android.graphics.Color.BLACK); setShutterBackgroundColor(android.graphics.Color.BLACK) } }, update = { view ->
                     view.player = playback.player()
                     view.setShowSubtitleButton(player.hasCaptions)
                 }, onRelease = { it.player = null })
@@ -377,11 +394,11 @@ private fun QuizPractice(
             colors = CardDefaults.outlinedCardColors(containerColor = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
             border = BorderStroke(if (checked) 2.dp else 1.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
             Column(Modifier.padding(12.dp)) {
-                Row(answerModifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = answerLabel }, verticalAlignment = Alignment.CenterVertically) {
+                Row(answerModifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (question.multiple) Checkbox(checked = checked, onCheckedChange = null)
                     else RadioButton(selected = checked, onClick = null)
                     Spacer(Modifier.width(12.dp))
-                    Text(answerText.ifBlank { "Answer ${n + 1}" }, modifier = Modifier.weight(1f))
+                    Text(answerText.ifBlank { "Answer ${n + 1}" }, modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = answerLabel })
                 }
                 // Preserve images in answers, while native media controls remain operable.
                 if (choice.textHtml.contains("<img", true) || choice.textHtml.contains("<a", true)) LessonHtml(choice.textHtml, repository, onContentLink)
