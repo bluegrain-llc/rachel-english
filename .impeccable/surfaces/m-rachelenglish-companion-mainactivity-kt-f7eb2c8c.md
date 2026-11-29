@@ -8,13 +8,13 @@ related_targets: ["app/src/main/java/com/rachelenglish/companion/ui"]
 # Android application
 
 Mode: Operate. Target: native Compose screens, Android 8+, phone and wide windows.
-Code-first this session. No standing buildPath preference was supplied.
+Code-first. The user confirmed the standing code-first default, recorded in `.impeccable/config.json`.
 
 ## Direction exploration
 
 Grounded candidates: 1. study notebook (compact outlines); 2. language-school noticeboard (clear section grouping); 3. library catalogue (search-first browsing); 4. rehearsal programme (ordered lesson sequence); 5. pocket phrasebook (portable reading); 6. listening-room collection (cover-led discovery); 7. practice studio (focused current lesson and separated practice controls).
 
-The concept seed assigned candidate 7. It was offered through the structured question tool, alongside notebook and current-style alternatives. Pending an answer, proceed with that assignment under the user's request to redesign the app.
+The concept seed assigned candidate 7. It was offered through the structured question tool, alongside notebook and current-style alternatives. The user confirmed “Practice studio—focused and spacious”; this is the approved direction and matches the released 0.4.0 implementation.
 
 Catalog alternatives were assessed through native task clarity and learner recognition: variable-type specimen competes on typographic clarity but cannot justify interactive lettering; cassette inlay competes on listening but adds an irrelevant side metaphor; lexicon competes on reading but its marginal apparatus adds density; dance score loses on familiar learning navigation; developer console loses on learner identification; transit diagram loses on curriculum clarity. Keep task clarity and avoid their non-native controls. No catalog form replaces Material controls.
 
