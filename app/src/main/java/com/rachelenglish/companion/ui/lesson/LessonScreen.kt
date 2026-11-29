@@ -1,6 +1,15 @@
 package com.rachelenglish.companion.ui.lesson
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -65,10 +74,15 @@ fun LessonScreen(
         runCatching { repository.updateLocal { it.copy(lessonScroll = it.lessonScroll + (lesson.id to scroll.value)) } }
     }
 
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.widthIn(max = 760.dp).fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Surface(tonalElevation = 1.dp) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(lesson.title, style = MaterialTheme.typography.titleMedium)
+                onBack?.let { back -> TextButton(onClick = back, contentPadding = PaddingValues(horizontal = 0.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Course contents")
+                } }
+                Text(lesson.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             }
         }
         Column(
@@ -127,7 +141,11 @@ fun LessonScreen(
             Surface(shadowElevation = 4.dp) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("On this device · Academy sync unavailable", style = MaterialTheme.typography.labelSmall)
-                    Button(onClick = onComplete, enabled = body != null && lesson.accessible, modifier = Modifier.fillMaxWidth()) { Text("Complete & Continue →") }
+                    Button(onClick = onComplete, enabled = body != null && lesson.accessible, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("Complete & Continue")
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(20.dp))
+                    }
                 }
             }
         }
@@ -156,7 +174,7 @@ fun AudioControls(
     OutlinedCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     if (active) playback.toggle() else playback.play(url, title, lessonId, repeat)
                 }, enabled = available) { Text(if (active && (player.playing || player.buffering)) "Pause" else "Play") }
@@ -164,7 +182,7 @@ fun AudioControls(
                 Text(if (active) "${formatMediaTime(player.positionMillis)} / ${formatMediaTime(player.durationMillis)}" else if (available) "Ready to play" else "Not downloaded", style = MaterialTheme.typography.labelMedium)
             }
             if (active) AudioSeekControl(player, title, playback::seekTo)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box {
                     TextButton(onClick = { speedMenu = true }, enabled = active) { Text("Speed ${if (active) player.speed else 1f}×") }
                     DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
@@ -173,7 +191,7 @@ fun AudioControls(
                         }
                     }
                 }
-                if (showRepeat) {
+                if (showRepeat) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Repeat")
                     Switch(checked = if (active) player.repeat else repeat, onCheckedChange = { repeat = it; if (active) playback.setRepeat(it) }, modifier = Modifier.semantics { contentDescription = "Repeat $title" })
                 }
@@ -208,7 +226,7 @@ private fun Soundboard(
     var selected by remember(lesson.id) { mutableStateOf<PhraseClip?>(null) }
     var repeat by remember(lesson.id) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Soundboard", style = MaterialTheme.typography.titleLarge)
+        Text("Soundboard", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Text(selected?.label ?: "Select a phrase to practise.")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Repeat clip", modifier = Modifier.weight(1f))
@@ -270,7 +288,7 @@ private fun NativeVideo(url: String, lesson: Lesson, repository: AcademyReposito
         }
     }
     if (fullscreen) Dialog(onDismissRequest = { fullscreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column {
                 TextButton(onClick = { fullscreen = false }) { Text("Close fullscreen") }
                 AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { PlayerView(it).apply { useController = true } }, update = { view ->
@@ -336,7 +354,7 @@ private fun QuizPractice(
         Text(attempt.scorePercent?.let { "Your practice score: $it%" } ?: "Your practice answers have been saved.")
         Text("This does not submit an official Academy quiz or grade.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = ::newAttempt) { Text("Retry practice") }
-        Button(onClick = onComplete) { Text("Continue →") }
+        Button(onClick = onComplete) { Text("Continue"); Spacer(Modifier.width(8.dp)); Icon(Icons.AutoMirrored.Outlined.ArrowForward, null) }
         return
     }
     val index = attempt.questionIndex.coerceIn(0, quiz.questions.lastIndex)
@@ -348,13 +366,21 @@ private fun QuizPractice(
     embeddedAudio(question.promptHtml).forEachIndexed { n, url -> AudioControls(url, "Question audio ${n + 1}", lesson.id, repository, playback, online, showRepeat = false) }
     Text(if (question.multiple) "Choose all correct answers." else "Choose one answer.")
     question.choices.forEachIndexed { n, choice ->
-        OutlinedCard(Modifier.fillMaxWidth()) {
+        val answerText = plainLessonText(choice.textHtml)
+        val answerLabel = if (answerText.isBlank()) "Answer ${n + 1}" else "Answer ${n + 1}: $answerText"
+        val checked = choice.id in selected
+        val answerModifier = if (question.multiple) Modifier.toggleable(value = checked, enabled = !confirmed, role = Role.Checkbox,
+            onValueChange = { updateAttempt { QuizLogic.select(it, question, choice.id) } })
+        else Modifier.selectable(selected = checked, enabled = !confirmed, role = Role.RadioButton,
+            onClick = { updateAttempt { QuizLogic.select(it, question, choice.id) } })
+        OutlinedCard(Modifier.fillMaxWidth(),
+            colors = CardDefaults.outlinedCardColors(containerColor = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
+            border = BorderStroke(if (checked) 2.dp else 1.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
             Column(Modifier.padding(12.dp)) {
-                Row(Modifier.fillMaxWidth().clickable(enabled = !confirmed) { updateAttempt { QuizLogic.select(it, question, choice.id) } }, verticalAlignment = Alignment.CenterVertically) {
-                    val answerText = plainLessonText(choice.textHtml)
-                    val answerLabel = if (answerText.isBlank()) "Answer ${n + 1}" else "Answer ${n + 1}: $answerText"
-                    if (question.multiple) Checkbox(checked = choice.id in selected, onCheckedChange = if (confirmed) null else { _ -> updateAttempt { QuizLogic.select(it, question, choice.id) } }, modifier = Modifier.semantics { contentDescription = answerLabel })
-                    else RadioButton(selected = choice.id in selected, onClick = if (confirmed) null else { { updateAttempt { QuizLogic.select(it, question, choice.id) } } }, modifier = Modifier.semantics { contentDescription = answerLabel })
+                Row(answerModifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = answerLabel }, verticalAlignment = Alignment.CenterVertically) {
+                    if (question.multiple) Checkbox(checked = checked, onCheckedChange = null)
+                    else RadioButton(selected = checked, onClick = null)
+                    Spacer(Modifier.width(12.dp))
                     Text(answerText.ifBlank { "Answer ${n + 1}" }, modifier = Modifier.weight(1f))
                 }
                 // Preserve images in answers, while native media controls remain operable.

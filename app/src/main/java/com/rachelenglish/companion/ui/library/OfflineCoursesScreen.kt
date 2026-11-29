@@ -10,7 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.rachelenglish.companion.data.download.DownloadPlanner
 import com.rachelenglish.companion.domain.*
-import com.rachelenglish.companion.ui.components.SectionTitle
+import com.rachelenglish.companion.ui.components.ScreenHeading
+import com.rachelenglish.companion.ui.components.StudySearchField
+import com.rachelenglish.companion.ui.components.InformationPanel
 import com.rachelenglish.companion.ui.components.formatBytes
 import com.rachelenglish.companion.ui.components.courseOfflineSummary
 
@@ -21,6 +23,7 @@ fun OfflineCoursesScreen(
     onSave: (Long) -> Unit,
     onRemove: (Long) -> Unit,
     onDetails: (Long) -> Unit,
+    onOpenCourse: ((Long) -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var removeCourseId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -29,22 +32,22 @@ fun OfflineCoursesScreen(
         .map { Course(it, "", "Previously saved course") }
     val matching = courses.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
     LazyColumn(
-        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp),
+        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item("heading") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionTitle("Offline courses")
+                ScreenHeading("Offline courses", "Take your practice with you.")
                 Text("${formatBytes(state.local.assets.values.sumOf { it.bytes })} used of ${formatBytes(state.local.storageLimitBytes)}", style = MaterialTheme.typography.bodySmall)
-                Text("Remove courses to free space, or save a course before you travel. Removed courses stay off this device until you save them again.", style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(progress = { (state.local.assets.values.sumOf { it.bytes }.toDouble() / state.local.storageLimitBytes.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.surfaceVariant)
+                Text("Choose courses to save, or remove materials to free space. Your recordings and progress stay.", style = MaterialTheme.typography.bodyMedium)
                 Text("Your course list and lesson outlines are saved on this device. External activities need internet.", style = MaterialTheme.typography.bodySmall)
             }
         }
         item("search") {
-            OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
-                label = { Text("Search offline courses") }, modifier = Modifier.fillMaxWidth())
+            StudySearchField(query, { query = it }, "Search offline courses", "Clear offline course search")
         }
-        if (matching.isEmpty()) item("empty") { Text(if (courses.isEmpty()) "Refresh your library to find your courses." else "No courses match your search.") }
+        if (matching.isEmpty()) item("empty") { Text(if (courses.isEmpty()) "Your courses will appear when your library updates online." else "No courses match your search. Try another title or clear the search.") }
         listOf(true, false).forEach { saved ->
             val group = matching.filter { tasksByCourse[it.id].orEmpty().isNotEmpty() == saved }
             if (group.isNotEmpty()) {
@@ -67,14 +70,15 @@ fun OfflineCoursesScreen(
                             }
                             Text(summary, style = MaterialTheme.typography.bodySmall)
                             if (state.course(course.id) != null) Text(courseOfflineSummary(state, course), style = MaterialTheme.typography.bodySmall)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (state.course(course.id) != null && onOpenCourse != null) TextButton(onClick = { onOpenCourse(course.id) }) { Text("Open course") }
                                 if (state.course(course.id) != null && (DownloadPlanner.unscheduledLessons(course, state, state.local.downloadVideos).isNotEmpty() ||
                                         tasks.any { it.automatic && it.priority == DownloadPriority.ENROLLED || it.status in setOf(DownloadStatus.PAUSED, DownloadStatus.FAILED, DownloadStatus.NEEDS_SIGN_IN) })) {
                                     OutlinedButton(onClick = { onSave(course.id) }) { Text("Save offline") }
                                 }
                                 if (tasks.isNotEmpty()) {
                                     TextButton(onClick = { onDetails(course.id) }) { Text("Details") }
-                                    TextButton(onClick = { removeCourseId = course.id }) { Text("Remove from device") }
+                                    TextButton(onClick = { removeCourseId = course.id }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Remove from device") }
                                 }
                             }
                         }

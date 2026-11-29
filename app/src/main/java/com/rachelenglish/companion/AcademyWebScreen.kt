@@ -18,6 +18,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import com.rachelenglish.companion.ui.components.AcademyTopBar
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -38,16 +40,16 @@ fun AcademyWebScreen(url: String, signingIn: Boolean, onClose: () -> Unit, onSig
     }
     DisposableEffect(Unit) { onDispose { webView?.stopLoading(); webView?.onPause(); webView?.destroy(); webView = null } }
     Scaffold(topBar = {
-        TopAppBar(title = { Text(if (signingIn) "Sign in to Academy" else "Academy website") }, navigationIcon = {
+        AcademyTopBar(if (signingIn) "Sign in to Academy" else "Academy website", navigationIcon = {
             IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close website") }
-        }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0E3327), titleContentColor = Color.White, navigationIconContentColor = Color.White))
+        })
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error != null) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(error!!)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { error = null; loading = true; webView?.reload() }) { Text("Retry") }
                         OutlinedButton(onClick = onClose) { Text("Back") }
                     }

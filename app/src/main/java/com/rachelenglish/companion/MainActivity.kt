@@ -23,12 +23,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.heading
+import com.rachelenglish.companion.ui.components.AcademyTopBar
+import com.rachelenglish.companion.ui.components.AcademyNavigationPane
+import com.rachelenglish.companion.ui.components.ScreenHeading
+import com.rachelenglish.companion.ui.components.StudySearchField
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -37,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.setContent
 import com.rachelenglish.companion.domain.*
+import com.rachelenglish.companion.ui.studyNavigationHistory
 import com.rachelenglish.companion.ui.library.*
 import com.rachelenglish.companion.ui.lesson.LessonScreen
 import com.rachelenglish.companion.ui.lesson.PlaybackMiniPlayer
@@ -50,10 +60,12 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.BLACK))
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         setContent { AcademyTheme { AcademyApp(application as AcademyApplication) } }
     }
 }
+
+private fun currentLessonRoute(route: String) = route.startsWith("lesson:")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,7 +89,12 @@ private fun AcademyApp(graph: AcademyApplication) {
         scope.launch { try { action() } catch (_: CancellationException) { } catch (e: Exception) { repository.showError(e.message ?: "This action could not be completed. Try again.") } }
     }
     fun navigate(destination: String) {
-        if (destination != route) history.add(destination)
+        if (destination != route) {
+            if (currentLessonRoute(route)) graph.playback.state.value.takeIf { it.video }?.let { graph.playback.stop() }
+            val updated = studyNavigationHistory(history.toList(), destination)
+            history.clear()
+            history.addAll(updated)
+        }
         scope.launch { drawer.close() }
     }
     fun openLesson(lesson: Lesson) {
@@ -180,17 +197,26 @@ private fun AcademyApp(graph: AcademyApplication) {
         val body: @Composable () -> Unit = {
             Scaffold(
                 topBar = {
-                    TopAppBar(title = { Text("Rachel’s English Academy", maxLines = 1, style = MaterialTheme.typography.titleMedium) },
-                        navigationIcon = {
-                            if (!wide && state.signedIn) IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Open menu") }
-                        }, actions = {
-                            if (state.signedIn) IconButton(onClick = { navigate("account") }) { Icon(Icons.Default.Settings, "Settings and Help") }
-                        }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0E3327), titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White))
+                    AcademyTopBar(title = when {
+                        currentLesson != null -> "Lesson & practice"
+                        route == "dashboard" -> "Rachel’s English Academy"
+                        route == "account" -> "Settings & Help"
+                        route == "offline" -> "Offline courses"
+                        route.startsWith("downloads:") -> "Offline details"
+                        route.startsWith("course:") -> "Course contents"
+                        else -> route
+                    }, navigationIcon = {
+                        if (state.signedIn && history.size > 1 && !currentLessonRoute(route)) {
+                            IconButton(onClick = { history.removeAt(history.lastIndex) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                        } else if (!wide && state.signedIn) IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, if (currentLesson != null) "Open curriculum" else "Open menu") }
+                    }, actions = {
+                        if (state.signedIn) IconButton(onClick = { navigate("account") }) { Icon(Icons.Default.Settings, "Settings and Help") }
+                    })
                 }, snackbarHost = { SnackbarHost(snackbar) },
             ) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding)) {
+                Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
                     if (!state.initialised) {
-                        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             if (startupFailure == null) { CircularProgressIndicator(); Text("Opening your library…") }
                             else {
                                 Text("Could not open your saved library.", style = MaterialTheme.typography.titleMedium)
@@ -202,13 +228,13 @@ private fun AcademyApp(graph: AcademyApplication) {
                         SignInScreen(state.loading, importFailure, onSignIn = ::signIn, onRetry = { refresh() }, onSignOut = { signOut(false) })
                     } else {
                         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (history.size > 1 && currentLesson == null) TextButton(onClick = { history.removeAt(history.lastIndex) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null); Text("Back") }
-                        Box(Modifier.weight(1f)) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                             screenStates.SaveableStateProvider(route) {
+                            Box(Modifier.widthIn(max = 920.dp).fillMaxSize()) {
                             val course = route.takeIf { it.startsWith("course:") }?.substringAfter(':')?.toLongOrNull()?.let(state::course)
                             when {
                                 currentLesson != null -> {
-                                    Column(Modifier.fillMaxSize()) {
+                                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                                         if (contentLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
                                         AcademyLessonTheme { LessonScreen(state, currentLesson, state.contents[currentLesson.id], repository, graph.playback,
                                             onOpenUrl = { openWebsite(it) },
@@ -222,7 +248,7 @@ private fun AcademyApp(graph: AcademyApplication) {
                                                     if (next != null) {
                                                         history[history.lastIndex] = "lesson:${next.id}"
                                                         repository.selectLesson(next.id)
-                                                    } else history[history.lastIndex] = "course:${currentLesson.courseId}"
+                                                    } else navigate("course:${currentLesson.courseId}")
                                                 }
                                             }) }
                                     }
@@ -231,7 +257,7 @@ private fun AcademyApp(graph: AcademyApplication) {
                                 route == "offline" -> OfflineCoursesScreen(state,
                                     onSave = { runAction { graph.courseDownloads.saveCourse(it) } },
                                     onRemove = { runAction { graph.courseDownloads.removeCourse(it) } },
-                                    onDetails = { navigate("downloads:$it") })
+                                    onDetails = { navigate("downloads:$it") }, onOpenCourse = { navigate("course:$it") })
                                 route.startsWith("downloads:") -> DownloadsScreen(state,
                                     onPause = { runAction { graph.courseDownloads.pause(it) } },
                                     onResume = { runAction { graph.courseDownloads.resume(it) } },
@@ -250,7 +276,8 @@ private fun AcademyApp(graph: AcademyApplication) {
                                     onSignIn = ::signIn,
                                     onSignOut = ::signOut, onWebsite = { openWebsite(it) }, onDownloads = { navigate("offline") })
                                 else -> LibraryScreen(state, if (route == "dashboard") "My Dashboard" else route,
-                                    onCourse = { navigate("course:${it.id}") }, onLesson = ::openLesson)
+                                    onCourse = { navigate("course:${it.id}") }, onLesson = ::openLesson, onNavigate = ::navigate)
+                            }
                             }
                             }
                         }
@@ -261,9 +288,7 @@ private fun AcademyApp(graph: AcademyApplication) {
             }
         }
         if (wide) Row(Modifier.fillMaxSize()) {
-            Surface(Modifier.width(300.dp).fillMaxHeight(), color = Color(0xFF0E3327), contentColor = MaterialTheme.colorScheme.onSurface) {
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).background(Color(0xFFF2F3F5))) { menu() }
-            }
+            AcademyNavigationPane { menu() }
             Box(Modifier.weight(1f)) { body() }
         } else ModalNavigationDrawer(drawerState = drawer, drawerContent = { ModalDrawerSheet(Modifier.widthIn(max = 360.dp)) { menu() } }, gesturesEnabled = state.signedIn) { body() }
     }
@@ -271,10 +296,11 @@ private fun AcademyApp(graph: AcademyApplication) {
 
 }
 
-@Composable private fun SignInScreen(loading: Boolean, error: String?, onSignIn: () -> Unit, onRetry: () -> Unit, onSignOut: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text("Welcome to the Academy", style = MaterialTheme.typography.headlineMedium)
-        Text("Sign in to your Rachel’s English Academy account to open your courses. Available lessons are saved in the background for offline practice.")
+@Composable internal fun SignInScreen(loading: Boolean, error: String?, onSignIn: () -> Unit, onRetry: () -> Unit, onSignOut: () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        ScreenHeading("Your English.\nA little every day.", "Listen, repeat, and keep learning wherever you are.")
+        Text("Sign in with your Rachel’s English Academy account. Your enrolled courses and supported lessons are saved for offline practice.")
         Button(onClick = onSignIn, enabled = !loading, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Sign in to Academy") }
         if (loading) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Importing your courses…") }
         if (error != null && !loading) {
@@ -282,24 +308,27 @@ private fun AcademyApp(graph: AcademyApplication) {
             Button(onClick = onRetry) { Text("Retry course import") }
             OutlinedButton(onClick = onSignOut) { Text("Sign out") }
         }
-        Text("Already downloaded lessons stay on this device and work without internet while you remain signed in.", style = MaterialTheme.typography.bodySmall)
+        Text("An Academy membership is required. Your password is entered only on the Academy’s own sign-in page.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Already downloaded lessons stay on this device and work without internet while you remain signed in.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     }
 }
 
-@Composable private fun MainMenu(route: String, onNavigate: (String) -> Unit, onWebsite: (String) -> Unit) {
+@Composable internal fun MainMenu(route: String, onNavigate: (String) -> Unit, onWebsite: (String) -> Unit) {
     Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Rachel’s English\nAcademy", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 20.dp))
         listOf("My Dashboard" to "dashboard", "Essentials" to "Essentials", "Daily Plan" to "Daily Plan", "All Courses" to "All Courses").forEach { (label, value) ->
             NavigationDrawerItem(label = { Text(label) }, selected = route == value, onClick = { onNavigate(value) })
         }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        NavigationDrawerItem(label = { Text("Community ↗") }, selected = false, onClick = { onWebsite("https://community.rachelsenglish.com/home") })
-        NavigationDrawerItem(label = { Text("Live Events ↗") }, selected = false, onClick = { onWebsite("https://community.rachelsenglish.com/c/live-classes/?sort=asc") })
+        NavigationDrawerItem(label = { Text("Offline courses") }, selected = route == "offline", onClick = { onNavigate("offline") })
+        HorizontalDivider(Modifier.padding(vertical = 16.dp))
+        NavigationDrawerItem(label = { Text("Community") }, badge = { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)) }, selected = false, onClick = { onWebsite("https://community.rachelsenglish.com/home") })
+        NavigationDrawerItem(label = { Text("Live Events") }, selected = false, onClick = { onWebsite("https://community.rachelsenglish.com/c/live-classes/?sort=asc") })
         NavigationDrawerItem(label = { Text("Settings & Help") }, selected = route == "account", onClick = { onNavigate("account") })
     }
 }
 
-@Composable private fun CurriculumMenu(state: AppState, lesson: Lesson, onDashboard: () -> Unit, onLesson: (Lesson) -> Unit, onExpanded: (Set<Long>) -> Unit) {
+@Composable internal fun CurriculumMenu(state: AppState, lesson: Lesson, onDashboard: () -> Unit, onLesson: (Lesson) -> Unit, onExpanded: (Set<Long>) -> Unit) {
     val course = state.course(lesson.courseId) ?: return
     var search by rememberSaveable(course.id) { mutableStateOf("") }
     var expanded by rememberSaveable(course.id) { mutableStateOf(state.local.expandedChapterIds + lesson.chapterId) }
@@ -311,13 +340,13 @@ private fun AcademyApp(graph: AcademyApplication) {
             expanded = course.lessons.filter { it.title.contains(search, true) }.map { it.chapterId }.toSet()
         } else if (beforeSearch != null) { expanded = beforeSearch!!; beforeSearch = null }
     }
-    Column(Modifier.fillMaxHeight().background(Color(0xFFF2F3F5)).padding(horizontal = 16.dp)) {
-        TextButton(onClick = onDashboard) { Text("GO TO DASHBOARD") }
+    Column(Modifier.fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 16.dp)) {
+        TextButton(onClick = onDashboard, modifier = Modifier.heightIn(min = 48.dp)) { Text("Go to Dashboard") }
         Text(course.title, style = MaterialTheme.typography.titleLarge)
         val completed = course.lessons.count { state.isCompleted(it.id) }
         Text("$completed / ${course.lessons.size} complete · On this device", modifier = Modifier.padding(vertical = 8.dp))
         LinearProgressIndicator(progress = { if (course.lessons.isEmpty()) 0f else completed.toFloat()/course.lessons.size }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(search, onValueChange = { search = it }, label = { Text("Search by lesson title") }, trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, "Clear lesson search") } }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
+        Box(Modifier.padding(vertical = 12.dp)) { StudySearchField(search, { search = it }, "Search by lesson title", "Clear lesson search") }
         LazyColumn {
             val chapters = course.chapters.ifEmpty { course.lessons.map { it.chapterId }.distinct().mapIndexed { index, id -> Chapter(id = id, title = "Lessons", position = index) } }
             chapters.sortedBy { it.position }.forEach { chapter ->
@@ -326,7 +355,8 @@ private fun AcademyApp(graph: AcademyApplication) {
                     item(key = "chapter:${chapter.id}") {
                         Row(Modifier.fillMaxWidth().semantics { stateDescription = if (chapter.id in expanded) "Expanded" else "Collapsed" }.clickable { expanded = if (chapter.id in expanded) expanded - chapter.id else expanded + chapter.id; onExpanded(expanded) }.padding(vertical = 16.dp)) {
                             Text(chapter.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            Text("${rows.count { state.isCompleted(it.id) }}/${rows.size} ${if (chapter.id in expanded) "⌃" else "⌄"}")
+                            Text("${rows.count { state.isCompleted(it.id) }}/${rows.size}", style = MaterialTheme.typography.bodySmall)
+                            Icon(if (chapter.id in expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
                         }
                     }
                     if (chapter.id in expanded) items(rows, key = { it.id }) { row ->

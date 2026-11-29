@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
@@ -19,6 +20,12 @@ import com.rachelenglish.companion.data.source.AcademySource
 import com.rachelenglish.companion.domain.*
 import com.rachelenglish.companion.media.PlaybackController
 import com.rachelenglish.companion.ui.lesson.LessonScreen
+import com.rachelenglish.companion.ui.lesson.RecordingSheet
+import com.rachelenglish.companion.ui.lesson.RecordingTarget
+import com.rachelenglish.companion.ui.components.AcademyTopBar
+import com.rachelenglish.companion.ui.components.AcademyNavigationPane
+import androidx.compose.ui.graphics.toArgb
+import org.junit.Assert.assertEquals
 import com.rachelenglish.companion.ui.library.*
 import com.rachelenglish.companion.ui.theme.AcademyLessonTheme
 import com.rachelenglish.companion.ui.theme.AcademyTheme
@@ -78,47 +85,83 @@ class ShowcaseCaptureTest {
             override suspend fun loadContent(lesson: Lesson) = content
         }, database)
         repository.initialise()
+        repository.refresh()
         val playback = withContext(Dispatchers.Main) { PlaybackController(context, repository) }
         var screen by mutableStateOf("dashboard")
+        var selectedAnswerColor = 0
         try {
             compose.setContent {
                 AcademyTheme {
+                    selectedAnswerColor = MaterialTheme.colorScheme.primaryContainer.toArgb()
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val wide = maxWidth >= 840.dp
+                    Row(Modifier.fillMaxSize()) {
+                    if (wide && screen !in listOf("signin", "import-error", "recording")) AcademyNavigationPane {
+                        if (screen in listOf("practice", "quiz")) AcademyLessonTheme { CurriculumMenu(state, if (screen == "quiz") lessons[2] else lessons[1], {}, {}, {}) }
+                        else MainMenu(when (screen) { "courses" -> "All Courses"; "settings", "storage-dialog" -> "account"; "offline" -> "offline"; else -> "dashboard" }, {}, {})
+                    }
+                    Box(Modifier.weight(1f)) {
                     Scaffold(topBar = {
-                        TopAppBar(title = { Text("Rachel’s English Academy", maxLines = 1, style = MaterialTheme.typography.titleMedium) },
-                            navigationIcon = { IconButton(onClick = {}) { Icon(Icons.Default.Menu, "Open menu") } },
-                            actions = { IconButton(onClick = {}) { Icon(Icons.Default.Settings, "Settings and Help") } },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0E3327), titleContentColor = Color.White,
-                                navigationIconContentColor = Color.White, actionIconContentColor = Color.White))
+                        AcademyTopBar(when (screen) {
+                            "dashboard", "signin", "import-error" -> "Rachel’s English Academy"
+                            "courses" -> "All Courses"
+                            "course" -> "Course contents"
+                            "practice", "quiz" -> "Lesson & practice"
+                            "settings", "storage-dialog" -> "Settings & Help"
+                            "details" -> "Offline details"
+                            else -> "Offline courses"
+                        }, navigationIcon = { if (!wide && screen !in listOf("signin", "import-error")) IconButton(onClick = {}) { Icon(Icons.Default.Menu, "Open menu") } },
+                            actions = { if (screen !in listOf("signin", "import-error")) IconButton(onClick = {}) { Icon(Icons.Default.Settings, "Settings and Help") } })
                     }) { padding ->
-                        Box(Modifier.fillMaxSize().padding(padding)) {
+                        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = androidx.compose.ui.Alignment.TopCenter) { Box(Modifier.widthIn(max = 920.dp).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
                             key(screen) {
                                 when (screen) {
-                                    "dashboard" -> LibraryScreen(state, "My Dashboard", {}, {})
+                                    "dashboard" -> LibraryScreen(state, "My Dashboard", {}, {}, onNavigate = {})
                                     "courses" -> LibraryScreen(state, "All Courses", {}, {})
                                     "course" -> CourseScreen(state, course, {})
-                                    "quiz" -> AcademyLessonTheme { LessonScreen(state, lessons[2], quizContent, repository, playback, {}, {}) }
-                                    "practice" -> AcademyLessonTheme { LessonScreen(state, lessons[1], content, repository, playback, {}, {}) }
-                                    "settings" -> AccountScreen(state, {}, {}, {}, {}, onDownloads = {})
-                                    else -> OfflineCoursesScreen(state, {}, {}, {})
+                                    "quiz" -> AcademyLessonTheme { LessonScreen(state, lessons[2], quizContent, repository, playback, {}, {}, onBack = {}) }
+                                    "practice" -> AcademyLessonTheme { LessonScreen(state, lessons[1], content, repository, playback, {}, {}, onBack = {}) }
+                                    "settings", "storage-dialog" -> AccountScreen(state, {}, {}, {}, {}, onDownloads = {})
+                                    "signin" -> SignInScreen(false, null, {}, {}, {})
+                                    "import-error" -> SignInScreen(false, "Your session has expired. Sign in again to import your courses.", {}, {}, {})
+                                    "recording" -> RecordingSheet(state, lessons[1], RecordingTarget(null, "Listen, then say it", null), repository, playback, {})
+                                    "details" -> DownloadsScreen(state, {}, {}, {}, {}, {}, {})
+                                    else -> OfflineCoursesScreen(state, {}, {}, {}, onOpenCourse = {})
                                 }
                             }
                         }
                     }
+                    }
+                    }
+                    }
+                    }
                 }
             }
             val output = File(context.getExternalFilesDir(null), "showcase").apply { mkdirs() }
-            for (name in listOf("dashboard", "courses", "course", "practice", "quiz", "settings", "offline")) {
+            val screens = listOf("dashboard", "courses", "course", "practice", "quiz", "settings", "offline") +
+                if (InstrumentationRegistry.getArguments().getString("reviewScreens") == "true") listOf("signin", "import-error", "recording", "details", "storage-dialog") else emptyList()
+            val requestedScreen = InstrumentationRegistry.getArguments().getString("captureScreen")
+            for (name in requestedScreen?.let(::listOf) ?: screens) {
                 compose.runOnIdle { screen = name }
                 compose.waitForIdle()
                 if (name == "settings") compose.onNodeWithContentDescription("Save courses automatically").performScrollTo()
                 if (name == "courses") compose.onNodeWithText("Search courses").assertIsDisplayed()
-                if (name == "course") compose.onNodeWithContentDescription("Everyday practice, expanded").assertExists()
-                if (name == "quiz") compose.onNodeWithText("Correct for this practice question.").performScrollTo()
-                if (name == "practice") compose.onNodeWithText("Soundboard").assertIsDisplayed()
+                if (name == "course") {
+                    val section = hasContentDescription("Everyday practice, expanded")
+                    if (compose.onAllNodes(section).fetchSemanticsNodes().isEmpty()) compose.onNode(hasScrollToIndexAction()).performScrollToNode(section)
+                    compose.onNode(section).assertExists()
+                }
+                if (name == "quiz") compose.onNodeWithText("Question 1 of 1").performScrollTo()
+                if (name == "practice") compose.onNode(hasText("Soundboard") and !hasClickAction()).performScrollTo().assertIsDisplayed()
+                if (name == "storage-dialog") compose.onNodeWithText("Download storage limit: 5.0 GiB").performScrollTo().performClick()
                 compose.mainClock.advanceTimeBy(1000)
                 compose.waitForIdle()
-                Thread.sleep(300) // Let the Android window draw the settled Compose frame.
-                compose.onRoot().captureToImage().asAndroidBitmap().let { image ->
+                Thread.sleep(600) // Let native WebViews and the Android window draw the settled frame.
+                requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()).let { image ->
+                    if (name == "quiz") {
+                        val answer = compose.onNodeWithContentDescription("Answer 3: tomorrow").fetchSemanticsNode().boundsInRoot
+                        if (answer.width > 8f && answer.height > 8f && answer.center.y in 0f..image.height.toFloat()) assertEquals("Selected answer must remain visible beneath embedded HTML", selectedAnswerColor, image.getPixel(answer.center.x.toInt(), answer.center.y.toInt()))
+                    }
                     File(output, "showcase-$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
             }

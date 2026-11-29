@@ -43,13 +43,13 @@ fun DownloadsScreen(
     val tasks = state.local.downloads.filter { courseId == null || it.courseId == courseId }.sortedBy { if (it.status in listOf(DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, DownloadStatus.WAITING_FOR_WIFI)) 0 else 1 }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item("heading") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionTitle("Offline details")
-                Text("Choose what to keep for offline study.", style = MaterialTheme.typography.bodyMedium)
+                ScreenHeading("Offline details", courseId?.let { state.course(it)?.title } ?: "Transfers and saved materials")
+                Text("Pause, resume, or repair your saved materials here.", style = MaterialTheme.typography.bodyMedium)
                 Text("${formatBytes(state.local.assets.values.sumOf { it.bytes })} stored · ${formatBytes(state.local.storageLimitBytes)} limit", style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -71,7 +71,7 @@ fun DownloadsScreen(
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                            Text("${task.lessonIds.size} selected lessons · ${downloadStateLabel(task.status)}", style = MaterialTheme.typography.bodySmall)
+                            Text("${task.lessonIds.size} selected ${if (task.lessonIds.size == 1) "lesson" else "lessons"} · ${downloadStateLabel(task.status)}", style = MaterialTheme.typography.bodySmall)
                         }
                         Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = if (expanded) "Hide download details" else "Show download details")
                     }

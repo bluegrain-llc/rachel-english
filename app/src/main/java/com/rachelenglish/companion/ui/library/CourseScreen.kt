@@ -18,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.rachelenglish.companion.domain.*
@@ -65,27 +67,22 @@ fun CourseScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item("summary") {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(course.title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                ScreenHeading(course.title)
                 if (course.description.isNotBlank()) Text(course.description, style = MaterialTheme.typography.bodyMedium)
                 CourseProgress(state, course)
                 current?.let { lesson ->
-                    Button(onClick = { onLesson(lesson) }) { Text(courseActionLabel(state, course)) }
+                    Button(onClick = { onLesson(lesson) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(courseActionLabel(state, course)) }
                 }
                 Text("Study progress is stored on this device. Academy sync unavailable.", style = MaterialTheme.typography.bodySmall)
             }
         }
         item("search") {
-            OutlinedTextField(
-                value = query, onValueChange = ::updateQuery, singleLine = true,
-                label = { Text("Search by lesson title") }, leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                trailingIcon = if (query.isNotBlank()) ({ IconButton(onClick = { updateQuery("") }) { Icon(Icons.Outlined.Close, "Clear lesson search") } }) else null,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            StudySearchField(query, ::updateQuery, "Search by lesson title", "Clear lesson search")
         }
         val matching = ordered.filter { query.isBlank() || it.title.contains(query.trim(), true) }
         if (matching.isEmpty()) item("empty") { InformationPanel(if (ordered.isEmpty()) "This course has no indexed lessons yet." else "No lesson titles match “$query”.") }
@@ -95,10 +92,10 @@ fun CourseScreen(
             if (lessons.isNotEmpty()) {
                 val isExpanded = chapter.id in expanded
                 item("chapter-${chapter.id}") {
-                    Surface(color = CurriculumBackground, shape = MaterialTheme.shapes.small) {
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.small) {
                         Column {
                             Row(
-                                Modifier.fillMaxWidth().clickable {
+                                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) {
                                     expanded = if (chapter.id in expanded) expanded - chapter.id else expanded + chapter.id
                                     if (query.isBlank()) onExpandedChange?.invoke(expanded.toSet())
                                 }.padding(horizontal = 14.dp, vertical = 12.dp).semantics { contentDescription = "${chapter.title}, ${if (isExpanded) "expanded" else "collapsed"}" },
@@ -125,7 +122,7 @@ fun LessonRow(state: AppState, lesson: Lesson, selected: Boolean = false, onClic
     Surface(
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         shape = MaterialTheme.shapes.small,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { this.selected = selected }.clickable(role = Role.Button, onClick = onClick),
     ) {
         Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             Icon(

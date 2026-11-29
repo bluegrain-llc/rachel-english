@@ -1,6 +1,12 @@
 package com.rachelenglish.companion.ui.library
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.rachelenglish.companion.ui.theme.AcademyGreen
+import com.rachelenglish.companion.ui.theme.AcademyAccent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -27,6 +33,7 @@ fun LibraryScreen(
     collection: String,
     onCourse: (Course) -> Unit,
     onLesson: (Lesson) -> Unit,
+    onNavigate: ((String) -> Unit)? = null,
 ) {
     var query by rememberSaveable(collection, state.library.accountId) { mutableStateOf("") }
     val listState = rememberSaveable(collection, state.library.accountId, saver = LazyListState.Saver) { LazyListState() }
@@ -46,16 +53,16 @@ fun LibraryScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item("heading") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (dashboard) "My Dashboard" else collection, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                ScreenHeading(if (dashboard) "My Dashboard" else collection)
                 if (dashboard) {
-                    Text(if (state.library.name.isBlank()) "Welcome to Rachel's English Academy" else "Welcome, ${state.library.name}", style = MaterialTheme.typography.titleMedium)
-                    Text("Start with Essentials. Use the Play it, Say it method. Keep practising.", style = MaterialTheme.typography.bodyMedium)
-                }
+                    Text(if (state.library.name.isBlank()) "A little practice, every day." else "Welcome back, ${state.library.name}.", style = MaterialTheme.typography.titleMedium)
+                    Text("Listen closely. Say it your way. Pick up where you left off.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else Text("${courses.size} ${if (courses.size == 1) "course" else "courses"} · Find your next lesson", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (state.loading) item("loading") {
@@ -68,18 +75,29 @@ fun LibraryScreen(
             InformationPanel(error)
         } }
         if (dashboard && current != null && currentCourse != null) {
-            item("current-label") { SectionTitle("My Current Lesson") }
+            item("current-label") { Text("My Current Lesson", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() }) }
             item("current-course") {
                 CourseCard(state, currentCourse, onCourse, onLesson, featuredLesson = current)
+            }
+            if (onNavigate != null) item("browse") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SectionTitle("Keep exploring")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Essentials", "Daily Plan", "All Courses").forEach { collection ->
+                            OutlinedButton(onClick = { onNavigate(collection) }) { Text(collection) }
+                        }
+                        TextButton(onClick = { onNavigate("offline") }) { Text("Offline courses") }
+                    }
+                }
             }
             val recent = state.local.recentLessonIds.mapNotNull(state::lesson).filter { it.id != current.id }.take(8)
             if (recent.isNotEmpty()) {
                 item("recent-label") { SectionTitle("My Latest Activity") }
                 items(recent, key = { "recent-${it.id}" }) { lesson ->
-                    OutlinedCard(onClick = { onLesson(lesson) }, colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    OutlinedCard(onClick = { onLesson(lesson) }, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(state.course(lesson.courseId)?.title.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             Text(lesson.title, style = MaterialTheme.typography.titleSmall)
+                            Text(state.course(lesson.courseId)?.title.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${lessonTypeLabel(lesson, state.contents[lesson.id])} · On this device", style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -87,18 +105,15 @@ fun LibraryScreen(
             }
         } else if (!dashboard) {
             item("search") {
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it }, singleLine = true,
-                    label = { Text("Search courses") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, contentDescription = "Clear course search") } }) else null,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                StudySearchField(query, { query = it }, "Search courses", "Clear course search")
             }
             val filtered = courses.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
             items(filtered, key = { it.id }) { course -> CourseCard(state, course, onCourse, onLesson) }
             if (filtered.isEmpty() && !state.loading) item("no-results") {
-                InformationPanel(if (query.isNotBlank()) "No courses match “$query”. Try another title." else "No courses are currently indexed in $collection.")
+                InformationPanel(if (query.isNotBlank()) "No courses match “$query”. Try another title." else "No courses are currently indexed in $collection.") {
+                    if (query.isNotBlank()) TextButton(onClick = { query = "" }) { Text("Clear search") }
+                    else if (onNavigate != null) TextButton(onClick = { onNavigate("All Courses") }) { Text("Browse all courses") }
+                }
             }
         }
         if (state.library.courses.isEmpty() && !state.loading) item("empty") {
@@ -116,20 +131,36 @@ private fun CourseCard(
     featuredLesson: Lesson? = null,
 ) {
     val current = featuredLesson ?: courseCurrentLesson(state, course)
+    if (featuredLesson != null) {
+        Surface(color = AcademyGreen, contentColor = Color.White, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(featuredLesson.title, style = MaterialTheme.typography.headlineSmall)
+                Text(course.title, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFD0E2D7))
+                Text(lessonTypeLabel(featuredLesson, state.contents[featuredLesson.id]) + if (isDownloaded(state, featuredLesson.id)) " · Available offline" else "", style = MaterialTheme.typography.labelLarge, color = Color(0xFFD0E2D7))
+                Button(onClick = { onLesson(featuredLesson) }, colors = ButtonDefaults.buttonColors(containerColor = AcademyAccent, contentColor = AcademyGreen), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text(courseActionLabel(state, course))
+                    Spacer(Modifier.width(12.dp))
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(20.dp))
+                }
+                TextButton(onClick = { onCourse(course) }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White), modifier = Modifier.fillMaxWidth()) { Text("Course contents") }
+            }
+        }
+        return
+    }
     val action = courseActionLabel(state, course)
     val coverModel = remember(course.coverUrl, state.local.assets) {
         state.local.assets.values.firstOrNull { it.url == course.coverUrl }?.path?.let(::File)?.takeIf { it.isFile } ?: course.coverUrl
     }
     var coverFailed by remember(coverModel, state.library.updatedAt) { mutableStateOf(false) }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    OutlinedCard(
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (coverModel != null && !coverFailed) {
                 AsyncImage(
-                    model = coverModel, contentDescription = null, onError = { coverFailed = true },
+                    model = coverModel, contentDescription = "Open ${course.title}", onError = { coverFailed = true },
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp).clickable(enabled = current != null) { current?.let(onLesson) },
                 )
@@ -137,7 +168,6 @@ private fun CourseCard(
             Text(course.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth().clickable(enabled = current != null) { current?.let(onLesson) })
             if (course.description.isNotBlank()) Text(course.description, style = MaterialTheme.typography.bodyMedium)
-            featuredLesson?.let { Text(it.title, style = MaterialTheme.typography.bodyLarge) }
             CourseProgress(state, course)
             if (state.local.downloads.any { it.courseId == course.id }) {
                 Text(courseOfflineSummary(state, course), style = MaterialTheme.typography.bodySmall)

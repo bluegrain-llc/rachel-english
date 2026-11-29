@@ -362,4 +362,35 @@ class LibraryUiTest {
         compose.onNodeWithContentDescription("Redownload ${first.title} · Audio 2").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("audio-2", redownloaded) }
     }
+    @Test fun dashboardOffersDirectCollectionAndOfflineNavigation() {
+        var route: String? = null
+        compose.setContent { AcademyTheme { LibraryScreen(state, "My Dashboard", {}, {}, onNavigate = { route = it }) } }
+        compose.onNodeWithText("Offline courses").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals("offline", route) }
+        compose.onNodeWithText("All Courses").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals("All Courses", route) }
+    }
+
+    @Test fun offlineCoursesOpenWithoutVisitingTransferDetails() {
+        var opened: Long? = null
+        compose.setContent { AcademyTheme { OfflineCoursesScreen(state, {}, {}, {}, onOpenCourse = { opened = it }) } }
+        compose.onNodeWithText("Open course").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(course.id, opened) }
+    }
+
+    @Test fun offlineCourseSearchCanBeCleared() {
+        compose.setContent { AcademyTheme { OfflineCoursesScreen(state, {}, {}, {}) } }
+        compose.onNodeWithText("Search offline courses").performTextInput("no such course")
+        compose.onNodeWithText(course.title).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Clear offline course search").performClick()
+        compose.onNodeWithText(course.title).assertExists()
+    }
+
+    @Test fun preferenceLabelTogglesTheWholeRow() {
+        var enabled: Boolean? = null
+        compose.setContent { AcademyTheme { AccountScreen(state, {}, {}, {}, {}, onAutomaticDownloads = { enabled = it }) } }
+        compose.onNodeWithText("Save courses automatically").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(false, enabled) }
+    }
+
 }

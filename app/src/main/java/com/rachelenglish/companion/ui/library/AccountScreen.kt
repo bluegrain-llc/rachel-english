@@ -1,6 +1,10 @@
 package com.rachelenglish.companion.ui.library
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -36,30 +40,19 @@ fun AccountScreen(
     val usedBytes = state.local.assets.values.sumOf { it.bytes }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item("heading") { SectionTitle("Settings & Help") }
-        item("account") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Academy account", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                if (state.library.name.isNotBlank()) Text(state.library.name, style = MaterialTheme.typography.bodyLarge)
-                Text("Your courses come from your enrolled Academy account.", style = MaterialTheme.typography.bodyMedium)
-                ExternalAction("My Account", onClick = { onWebsite("https://www.rachelsenglishacademy.com/account") }, modifier = Modifier.fillMaxWidth())
-                ExternalAction("Your Subscription", onClick = { onWebsite("https://www.rachelsenglishacademy.com/account/billing") }, modifier = Modifier.fillMaxWidth())
-                ExternalAction("Open Academy website", onClick = { onWebsite("https://www.rachelsenglishacademy.com/enrollments") }, modifier = Modifier.fillMaxWidth())
-            }
-        }
-        item("divider-one") { HorizontalDivider() }
+        item("heading") { ScreenHeading("Settings & Help", "Make space for your way of learning.") }
         item("downloads") {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Offline courses", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 DownloadPreference(
-                    "Save courses automatically", "Turn off for manual control with Save offline in Manage offline courses.",
+                    "Save courses automatically", "Save as you study. Turn off to choose courses manually.",
                     state.local.automaticDownloads, onAutomaticDownloads,
                 )
                 DownloadPreference(
-                    "Save all enrolled courses", "Save opened courses first, selected courses next, then other enrolled courses while space allows. Turn off to save only courses you open or select.",
+                    "Save all enrolled courses", "Opened courses first, selected courses next, then the rest while space allows. Requires automatic saving.",
                     state.local.saveAllEnrolledCourses, onSaveAllEnrolledCourses, enabled = state.local.automaticDownloads,
                 )
                 Text(when {
@@ -71,18 +64,23 @@ fun AccountScreen(
                     "Include videos", "Save available videos with future downloads. Existing files are kept when this is turned off.",
                     state.local.downloadVideos, onDownloadVideos,
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Wi-Fi only", style = MaterialTheme.typography.titleMedium)
-                        Text("Download on unmetered networks. You can allow mobile data for an individual download.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Switch(checked = state.local.wifiOnly, onCheckedChange = onWifiOnly, modifier = Modifier.semantics { contentDescription = "Wi-Fi only downloads" })
-                }
+                DownloadPreference("Wi-Fi only", "Save on unmetered networks. Individual downloads can use mobile data from Details.", state.local.wifiOnly, onWifiOnly, accessibilityLabel = "Wi-Fi only downloads")
                 OutlinedButton(onClick = { showStorage = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text("Download storage limit: ${formatBytes(state.local.storageLimitBytes)}")
                 }
                 Text("${formatBytes(usedBytes)} of downloaded assets stored. Recordings and study history are kept separately.", style = MaterialTheme.typography.bodySmall)
-                if (onDownloads != null) TextButton(onClick = onDownloads) { Text("Manage offline courses") }
+                if (onDownloads != null) FilledTonalButton(onClick = onDownloads, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Manage offline courses") }
+            }
+        }
+        item("divider-one") { HorizontalDivider() }
+        item("account") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Academy account", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                if (state.library.name.isNotBlank()) Text(state.library.name, style = MaterialTheme.typography.bodyLarge)
+                Text("Your courses come from your enrolled Academy account.", style = MaterialTheme.typography.bodyMedium)
+                ExternalAction("My Account", onClick = { onWebsite("https://www.rachelsenglishacademy.com/account") }, modifier = Modifier.fillMaxWidth())
+                ExternalAction("Your Subscription", onClick = { onWebsite("https://www.rachelsenglishacademy.com/account/billing") }, modifier = Modifier.fillMaxWidth())
+                ExternalAction("Open Academy website", onClick = { onWebsite("https://www.rachelsenglishacademy.com/enrollments") }, modifier = Modifier.fillMaxWidth())
             }
         }
         item("divider-two") { HorizontalDivider() }
@@ -118,8 +116,7 @@ fun AccountScreen(
             onDismissRequest = { showStorage = false },
             title = { Text("Download storage limit") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Set the maximum space for downloaded materials. Existing material is never deleted automatically.")
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = entered,
                         onValueChange = { entered = it.filter(Char::isDigit).take(10) },
@@ -129,6 +126,7 @@ fun AccountScreen(
                         isError = bytes == null || belowUsage,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Text("Set the maximum space for downloaded materials. Existing material is never deleted automatically.")
                     if (belowUsage) {
                         Text("Downloaded assets already use ${formatBytes(usedBytes)}. Remove materials before choosing a lower limit.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         if (onDownloads != null) TextButton(onClick = { showStorage = false; onDownloads() }) { Text("Manage offline courses") }
@@ -143,7 +141,7 @@ fun AccountScreen(
         onDismissRequest = { showSignOut = false },
         title = { Text("Sign out of the Academy?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Your session will be cleared. Retained course materials, recordings, and study history stay private to this account and become available when you sign in again.")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = removeDownloads, onCheckedChange = { removeDownloads = it }, modifier = Modifier.semantics { contentDescription = "Also remove downloaded course materials" })
@@ -160,12 +158,15 @@ fun AccountScreen(
 private const val GIB = 1024L * 1024 * 1024
 
 @Composable
-private fun DownloadPreference(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun DownloadPreference(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true, accessibilityLabel: String = title) {
+    Row(Modifier.fillMaxWidth().toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+        .semantics { contentDescription = accessibilityLabel }.padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(description, style = MaterialTheme.typography.bodySmall)
+            Text(title, style = MaterialTheme.typography.titleMedium,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, modifier = Modifier.semantics { contentDescription = title })
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }

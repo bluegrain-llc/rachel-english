@@ -95,7 +95,7 @@ class LessonPracticeTest {
         compose.onNodeWithText("Your practice score: 100%").assertExists()
         compose.onNodeWithText("This does not submit an official Academy quiz or grade.").assertExists()
         assertTrue(repository.state.value.local.completedIds.isEmpty())
-        compose.onNodeWithText("Continue →").performScrollTo().performClick()
+        compose.onNodeWithText("Continue").performScrollTo().performClick()
         compose.runOnIdle { assertTrue(continued) }
         compose.onNodeWithText("Retry practice").performScrollTo().performClick()
         compose.waitUntil(5000) { repository.state.value.local.quizAttempts.size == 2 }

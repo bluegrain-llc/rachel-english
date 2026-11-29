@@ -87,9 +87,10 @@ fun RecordingSheet(
     }
 
     Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false)) {
-        Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text("Record yourself", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = ::close) { Text("Close") }
                 }
@@ -100,7 +101,7 @@ fun RecordingSheet(
                 }
                 if (capture.recording) {
                     Text("Recording ${formatMediaTime(elapsed)}", style = MaterialTheme.typography.headlineSmall)
-                    Button(onClick = { scope.launch { controller.stop() } }) { Text("Stop and save") }
+                    Button(onClick = { scope.launch { controller.stop() } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)) { Text("Stop and save") }
                 } else if (capture.pendingSave) {
                     Button(onClick = { scope.launch { controller.stop(save = true) } }) { Text("Retry save") }
                     TextButton(onClick = { scope.launch { controller.stop(save = false) } }) { Text("Discard recording") }
@@ -108,7 +109,7 @@ fun RecordingSheet(
                     Button(onClick = {
                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start()
                         else permission.launch(Manifest.permission.RECORD_AUDIO)
-                    }) { Text("Record") }
+                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Record") }
                 }
                 if (permissionDenied) {
                     Text("Microphone permission is required to record. The lesson remains available.")
@@ -137,6 +138,7 @@ fun RecordingSheet(
                         }
                     }
                 }
+            }
             }
         }
     }
