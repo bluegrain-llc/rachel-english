@@ -155,7 +155,10 @@ class ShowcaseCaptureTest {
             for (name in requestedScreen?.let(::listOf) ?: screens) {
                 compose.runOnIdle { if (name in videoScreens) playback.stop(); screen = name }
                 compose.waitForIdle()
-                if (name == "settings") compose.onNodeWithText("Save courses automatically").performScrollTo()
+                if (name == "settings") {
+                    val section = if (InstrumentationRegistry.getArguments().getString("captureSection") == "about") "About this app" else "Save courses automatically"
+                    compose.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToNode(hasText(section))
+                }
                 if (name in videoScreens) {
                     compose.onNodeWithText("Play video").assertDoesNotExist()
                     compose.onNodeWithContentDescription("Play video").performScrollTo().assertIsDisplayed()
