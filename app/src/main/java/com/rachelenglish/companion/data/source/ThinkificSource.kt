@@ -21,25 +21,31 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 /** Reads only the same enrolled content exposed by the Academy's own lesson player. */
-class ThinkificSource(context: Context) : AcademySource {
-    private val client = OkHttpClient.Builder()
+class ThinkificSource internal constructor(
+    private val client: OkHttpClient,
+    private val userAgent: String,
+    private val cookies: SessionCookies,
+) : AcademySource {
+    constructor(context: Context) : this(
+        client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS)
-        .followRedirects(false).followSslRedirects(false).build()
+        .followRedirects(false).followSslRedirects(false).build(),
+        userAgent = WebSettings.getDefaultUserAgent(context.applicationContext),
+        cookies = SessionCookies(
+            read = { CookieManager.getInstance().getCookie(ThinkificParser.ORIGIN).orEmpty() },
+            write = { CookieManager.getInstance().setCookie(ThinkificParser.ORIGIN, it) },
+            remove = {
+                withContext(Dispatchers.Main) {
+                    suspendCancellableCoroutine { continuation ->
+                        CookieManager.getInstance().removeAllCookies { continuation.resume(Unit) }
+                    }
+                    CookieManager.getInstance().flush()
+                }
+            },
+        ),
+    )
     private val origin = ThinkificParser.ORIGIN
     private val api = "$origin/api/course_player/v2"
-    private val userAgent = WebSettings.getDefaultUserAgent(context.applicationContext)
-    private val cookies = SessionCookies(
-        read = { CookieManager.getInstance().getCookie(origin).orEmpty() },
-        write = { CookieManager.getInstance().setCookie(origin, it) },
-        remove = {
-            withContext(Dispatchers.Main) {
-                suspendCancellableCoroutine { continuation ->
-                    CookieManager.getInstance().removeAllCookies { continuation.resume(Unit) }
-                }
-                CookieManager.getInstance().flush()
-            }
-        },
-    )
 
     override suspend fun clearSession() = cookies.clear()
 
@@ -52,9 +58,12 @@ class ThinkificSource(context: Context) : AcademySource {
     }.getOrDefault(false)
 
     override suspend fun loadLibrary(): Library = withContext(Dispatchers.IO) {
-        val dashboard = get("$origin/enrollments")
+        // Every request in this import must authenticate as the same account, including
+        // concurrent course requests and redirects after the browser switches accounts.
+        val session = cookies.request()
+        val dashboard = get("$origin/enrollments", session = session)
         val student = ThinkificParser.student(dashboard)
-        val enrollmentData = getJson("$api/enrollments")
+        val enrollmentData = getJson("$api/enrollments", session)
         val enrolled = ThinkificParser.enrollments(enrollmentData)
         if (enrolled.isEmpty()) throw SourceException("No enrolled courses were returned for this account. Open the Academy website to check your access.")
         val links = ThinkificParser.collectionLinks(dashboard).toMutableMap()
@@ -66,7 +75,7 @@ class ThinkificSource(context: Context) : AcademySource {
         val bySlugCollections = linkedMapOf<String, MutableList<String>>()
         coroutineScope {
             listOf("Essentials", "Daily Plan", "All Courses").map { name -> async {
-                name to ThinkificParser.cards(get("$origin/enrollments?collection_id=${links.getValue(name)}"))
+                name to ThinkificParser.cards(get("$origin/enrollments?collection_id=${links.getValue(name)}", session = session))
             } }.awaitAll()
         }.forEach { (name, cards) -> cards.forEach { card ->
             allCards.putIfAbsent(card.slug, card)
@@ -81,7 +90,7 @@ class ThinkificSource(context: Context) : AcademySource {
             // Discover their actual published slugs by matching the signed-in enrollment names, then verify IDs below.
             val names = ThinkificParser.enrolledCourseNames(dashboard)
             if (names.isNotEmpty()) {
-                val catalogue = get("$origin/bundles/online-english-courses")
+                val catalogue = get("$origin/bundles/online-english-courses", session = session)
                 ThinkificParser.catalogueCards(catalogue, names).forEach { card -> allCards.putIfAbsent(card.slug, card) }
             }
         }
@@ -91,7 +100,7 @@ class ThinkificSource(context: Context) : AcademySource {
         val courses = coroutineScope {
             allCards.keys.map { discoveredSlug -> async {
                 slots.withPermit {
-                    val raw = getJson("$api/courses/${java.net.URLEncoder.encode(discoveredSlug, "UTF-8")}")
+                    val raw = getJson("$api/courses/${java.net.URLEncoder.encode(discoveredSlug, "UTF-8")}", session)
                     val slug = raw.obj("course")?.string("slug").orEmpty()
                     val labels = bySlugCollections[slug]?.distinct().orEmpty().ifEmpty { listOf("All Courses") }
                     ThinkificParser.course(raw, allCards[slug], labels, completed).takeIf { it.id in enrolledIds }
@@ -154,21 +163,21 @@ class ThinkificSource(context: Context) : AcademySource {
         catch (_: IOException) { throw SourceException("Video playback metadata could not be loaded. Open the original lesson when online.") }
     }
 
-    private fun getJson(url: String): JsonObject = ThinkificParser.parseObject(get(url, "application/json"))
+    private fun getJson(url: String, session: SessionCookies.Request = cookies.request()): JsonObject =
+        ThinkificParser.parseObject(get(url, "application/json", session))
 
-    private fun get(initialUrl: String, accept: String = "text/html"): String {
+    private fun get(initialUrl: String, accept: String = "text/html", session: SessionCookies.Request = cookies.request()): String {
         var url = initialUrl
-        val session = cookies.request()
         repeat(4) {
             val parsed = url.toHttpUrl()
             if (parsed.scheme != "https" || parsed.host != "www.rachelsenglishacademy.com" || parsed.port != 443)
                 throw SourceException("The Academy redirected to an unsupported address. Please open the original website.")
-            val cookie = cookies.request().takeIf { it.generation == session.generation }?.header
-                ?: throw kotlinx.coroutines.CancellationException("The session changed during this request.")
+            if (cookies.request().generation != session.generation)
+                throw kotlinx.coroutines.CancellationException("The session changed during this request.")
             val builder = Request.Builder().url(url)
                 .header("User-Agent", userAgent).header("Accept", accept)
                 .header("Referer", "$origin/enrollments")
-            if (cookie.isNotBlank()) builder.header("Cookie", cookie)
+            if (session.header.isNotBlank()) builder.header("Cookie", session.header)
             if (accept == "application/json") builder.header("X-Requested-With", "XMLHttpRequest")
             try {
                 client.newCall(builder.build()).execute().use { response ->

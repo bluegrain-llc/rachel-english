@@ -35,7 +35,16 @@ internal enum class DownloadOutcome { COMPLETE, RETRY, STOPPED, FAILED }
 private class TaskStopped : CancellationException("The download was paused, removed, or its account changed.")
 private class PriorityPending : IOException()
 
-class CourseDownloads(private val context: Context, internal val repository: AcademyRepository) {
+class CourseDownloads internal constructor(
+    private val context: Context,
+    internal val repository: AcademyRepository,
+    private val createTransfer: (File) -> HttpAssetTransfer,
+) {
+    constructor(context: Context, repository: AcademyRepository) : this(context, repository, { directory ->
+        HttpAssetTransfer(directory, cookieForUrl = { url ->
+            if (url.isHttps && url.host in ACADEMY_HOSTS) CookieManager.getInstance().getCookie(url.toString()) else null
+        })
+    })
     private val workManager = WorkManager.getInstance(context.applicationContext)
     private val planMutex = Mutex()
     private val transferMutex = Mutex()
@@ -431,9 +440,7 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
             }
             var completedBytes = 0L
             val totals = assets.mapValues { (_, value) -> value.first.sizeBytes }.toMutableMap()
-            val transfer = HttpAssetTransfer(directory(account), cookieForUrl = { url ->
-                if (url.isHttps && url.host in ACADEMY_HOSTS) CookieManager.getInstance().getCookie(url.toString()) else null
-            })
+            val transfer = createTransfer(directory(account))
             for ((index, entry) in assets.values.withIndex()) {
                 assertRunning(id, account)
                 var asset = entry.first
@@ -542,6 +549,12 @@ class CourseDownloads(private val context: Context, internal val repository: Aca
                 completedBytes += downloaded.bytes
             }
             assertRunning(id, account)
+            // Refreshing one expired URL can rotate other dependencies already transferred.
+            // Rebuild the plan on the next worker attempt before advertising offline readiness.
+            if (DownloadPlanner.hasMissingDependencies(task, repository.state.value)) {
+                safelySet(id, account) { it.copy(status = queuedStatus(repository.state.value.local.wifiOnly, it.allowMetered), currentLabel = "Updating refreshed learning files") }
+                return@withLock DownloadOutcome.RETRY
+            }
             updateTask(id, account) { current ->
                 if (current.status != DownloadStatus.DOWNLOADING) throw TaskStopped()
                 current.copy(

@@ -97,7 +97,8 @@ class PlaybackController(context: Context, private val repository: AcademyReposi
     fun play(url: String, title: String, lessonId: Long, repeat: Boolean = false, video: Boolean = false) {
         if (controller == null) {
             queuedPlay = { play(url, title, lessonId, repeat, video) }
-            mutableState.value = mutableState.value.copy(buffering = true, error = null)
+            mutableState.value = PlaybackState(url = url, title = title, lessonId = lessonId,
+                buffering = true, repeat = repeat, video = video)
             return
         }
         val player = controller ?: return
@@ -143,10 +144,16 @@ class PlaybackController(context: Context, private val repository: AcademyReposi
             else player.play()
         }
     }
-    fun pause() { controller?.pause(); persistPosition() }
+    fun pause() {
+        queuedPlay = null
+        mutableState.value = mutableState.value.copy(buffering = false)
+        controller?.pause()
+        persistPosition()
+    }
     fun stop() {
         queuedPlay = null
         persistPosition()
+        videoItem = false
         controller?.run { stop(); clearMediaItems() }
         mutableState.value = PlaybackState(connected = controller != null)
     }
@@ -181,6 +188,8 @@ class PlaybackController(context: Context, private val repository: AcademyReposi
 
     private fun persistPosition() {
         val snapshot = state.value
+        val player = controller ?: return
+        if (player.currentMediaItem?.mediaId != snapshot.url) return
         val lessonId = snapshot.lessonId ?: return
         val original = repository.state.value.contents[lessonId]
         if (snapshot.url != original?.audioUrl && !snapshot.video) return
@@ -190,12 +199,14 @@ class PlaybackController(context: Context, private val repository: AcademyReposi
 
     fun release() {
         val snapshot = state.value
+        val hasCurrentItem = snapshot.url != null && controller?.currentMediaItem?.mediaId == snapshot.url
         val position = controller?.currentPosition?.coerceAtLeast(0) ?: snapshot.positionMillis
         released = true
+        queuedPlay = null
         controller?.removeListener(listener)
         MediaController.releaseFuture(future)
         scope.launch {
-            snapshot.lessonId?.let { id ->
+            snapshot.lessonId?.takeIf { hasCurrentItem }?.let { id ->
                 if (snapshot.video || repository.state.value.contents[id]?.audioUrl == snapshot.url) runCatching { repository.savePosition(id, position) }
             }
             scope.cancel()

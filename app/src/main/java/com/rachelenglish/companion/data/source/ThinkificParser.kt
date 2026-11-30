@@ -246,7 +246,7 @@ object ThinkificParser {
             val label = cells.firstOrNull { it.select("audio, a[href$=.mp3], a[href*=.mp3?]").isEmpty() }?.text()?.trim().orEmpty()
             val normal = media.firstOrNull { !isSlow(it) } ?: media.first()
             val slow = media.firstOrNull { isSlow(it) } ?: media.getOrNull(1)
-            captured += media
+            captured += listOfNotNull(normal, slow)
             phrases += PhraseClip("phrase:${digest(normal)}", label.ifBlank { "Phrase ${phrases.size + 1}" }, normal, slow?.takeIf { it != normal })
         }
         // Some lessons embed individual examples outside a table. Keep those playable as native clips.
