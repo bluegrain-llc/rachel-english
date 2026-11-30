@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.setContent
 import com.rachelenglish.companion.domain.*
+import com.rachelenglish.companion.data.download.resumeSignInDownloads
 import com.rachelenglish.companion.ui.studyNavigationHistory
 import com.rachelenglish.companion.ui.library.*
 import com.rachelenglish.companion.ui.lesson.LessonScreen
@@ -112,7 +113,10 @@ private fun AcademyApp(graph: AcademyApplication) {
             } else runAction { repository.showError("No app can open this link.") }
         }
     }
-    fun signIn() = runAction { graph.courseDownloads.pauseAll(forSignIn = true); openWebsite("https://www.rachelsenglishacademy.com/users/sign_in", true) }
+    fun signIn() {
+        // Save the browser intent before any suspension so recreation can resume preparation.
+        openWebsite("https://www.rachelsenglishacademy.com/users/sign_in", true)
+    }
     fun refresh(afterSignIn: Boolean = false) {
         importFailure = null
         graph.applicationScope.launch {
@@ -174,14 +178,24 @@ private fun AcademyApp(graph: AcademyApplication) {
     }
 
     if (webUrl != null) {
-        AcademyWebScreen(
+        val browser: @Composable () -> Unit = { AcademyWebScreen(
             url = webUrl!!, signingIn = signingIn,
             onClose = {
-                if (signingIn) graph.applicationScope.launch { graph.courseDownloads.resumeAfterSignIn() }
+                if (signingIn) graph.applicationScope.launch {
+                    resumeSignInDownloads(graph.courseDownloads::resumeAfterSignIn, repository::showError)
+                }
                 webUrl = null; signingIn = false
             },
             onSignedIn = { webUrl = null; signingIn = false; refresh(afterSignIn = true) },
-        )
+        ) }
+        if (signingIn) SignInPreparation(
+            prepare = { graph.courseDownloads.pauseAll(forSignIn = true) },
+            onError = { error ->
+                webUrl = null; signingIn = false
+                runAction { repository.showError(error.message ?: "Could not prepare sign-in. Try again.") }
+            },
+            content = browser,
+        ) else browser()
         return
     }
 
@@ -243,6 +257,7 @@ private fun AcademyApp(graph: AcademyApplication) {
                                             onComplete = {
                                                 runAction {
                                                     repository.completeLesson(currentLesson.id)
+                                                    if (history.lastOrNull() != "lesson:${currentLesson.id}" || webUrl != null) return@runAction
                                                     val lessons = state.course(currentLesson.courseId)?.orderedLessons().orEmpty()
                                                     val next = lessons.dropWhile { it.id != currentLesson.id }.drop(1).firstOrNull { it.accessible }
                                                     if (next != null) {

@@ -70,6 +70,7 @@ fun LessonHtml(
     repository: AcademyRepository,
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onContentReady: () -> Unit = {},
 ) {
     val density = LocalDensity.current.density
     val fontScale = LocalDensity.current.fontScale
@@ -81,6 +82,7 @@ fun LessonHtml(
     val backgroundColor = cssColor(colors.surface)
     var height by remember { mutableFloatStateOf(64f) }
     val currentOnUrl by rememberUpdatedState(onOpenUrl)
+    val currentOnReady by rememberUpdatedState(onContentReady)
     val appState by repository.state.collectAsStateWithLifecycle()
     var assetRevision by remember(html) { mutableStateOf<List<HtmlAssetRevision>>(emptyList()) }
     val safeDocument = remember(html) {
@@ -163,7 +165,13 @@ fun LessonHtml(
                         }
                         resize()
                         view.postDelayed({ resize() }, 200)
-                        view.postDelayed({ resize() }, 1000)
+                        val rendered = view.tag
+                        view.postDelayed({
+                            if (view.tag == rendered) {
+                                resize()
+                                currentOnReady()
+                            }
+                        }, 1000)
                     }
                 }
             }

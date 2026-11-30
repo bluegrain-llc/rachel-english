@@ -25,6 +25,9 @@ internal class SessionCookies(
 
     fun store(request: Request, cookies: List<String>) = synchronized(lock) {
         if (clearing || request.generation != generation) throw CancellationException("The session changed during this request.")
+        // A browser login or another completed request already replaced these cookies.
+        // Keep the newer session rather than publishing an older response over it.
+        if (read() != request.header) return@synchronized
         cookies.forEach(write)
     }
 

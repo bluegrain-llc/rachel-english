@@ -8,6 +8,14 @@ import org.junit.Test
 import java.util.Base64
 
 class ThinkificParserTest {
+    @Test fun extraAudioInASoundboardRowStillHasPlaybackControlsAndDownloadAssets() {
+        val content = ThinkificParser.content(lesson(LessonType.TEXT), obj("""{"html_item":{"html_text":"<table><tr><td>Practice</td><td><audio src='https://media.example.test/normal.mp3'></audio><audio src='https://media.example.test/slow.mp3'></audio><a href='https://media.example.test/extra.mp3'>Extra example</a></td></tr></table>"}}"""))
+        val expected = setOf("normal.mp3", "slow.mp3", "extra.mp3")
+        assertEquals(expected, content.soundboard.flatMap { listOfNotNull(it.normalUrl, it.slowUrl) }.map { it.substringAfterLast('/') }.toSet())
+        assertEquals(expected, com.rachelenglish.companion.data.download.DownloadPlanner.assets(content, false).map { it.url.substringAfterLast('/') }.toSet())
+        assertFalse(content.html.contains("<audio"))
+    }
+
     @Test fun standaloneMp3LinksRemainPlayableBesideEmbeddedSoundboards() {
         val content = ThinkificParser.content(lesson(LessonType.TEXT), obj("""{"html_item":{"html_text":"<p>Listen <audio src='https://media.example.test/example.mp3'></audio></p><p><a href='https://media.example.test/extra.mp3?token=one'>Extra practice</a></p>"}}"""))
         assertEquals(setOf("https://media.example.test/example.mp3", "https://media.example.test/extra.mp3?token=one"), content.soundboard.map { it.normalUrl }.toSet())

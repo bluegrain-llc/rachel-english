@@ -87,6 +87,53 @@ class LessonPracticeTest {
         }
     }
 
+    @Test fun longHtmlRestoresReadingPositionAfterWebViewExpands() = runBlocking {
+        val saved = 2500
+        repository.updateLocal { it.copy(lessonScroll = mapOf(lesson.id to saved)) }
+        val reading = LessonContent(lesson.id, html = (1..150).joinToString("") { "<p>Synthetic reading paragraph $it.</p>" })
+        var showLesson by androidx.compose.runtime.mutableStateOf(true)
+        compose.setContent {
+            val state by repository.state.collectAsState()
+            AcademyLessonTheme {
+                if (showLesson) LessonScreen(state, lesson.copy(type = LessonType.TEXT), reading, repository, playback, {}, {})
+            }
+        }
+        fun readingOffset() = compose.onNode(hasScrollAction()).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
+        compose.waitUntil(15000) { readingOffset() >= saved }
+        delay(800)
+        assertEquals(saved, repository.state.value.local.lessonScroll[lesson.id])
+        compose.runOnIdle { showLesson = false }
+        compose.waitForIdle()
+        compose.runOnIdle { showLesson = true }
+        compose.waitUntil(15000) { readingOffset() >= saved }
+        assertEquals(saved, repository.state.value.local.lessonScroll[lesson.id])
+    }
+
+    @Test fun leavingVideoBeforeControllerConnectsCancelsQueuedPlayback() = runBlocking {
+        val video = File(context.cacheDir, "queued-${UUID.randomUUID()}.mp4").also { files += it }
+        InstrumentationRegistry.getInstrumentation().context.assets.open("synthetic-video.mp4").use { input -> video.outputStream().use { input.copyTo(it) } }
+        repository.savePosition(lesson.id, 1200)
+        val pending = withContext(Dispatchers.Main) {
+            PlaybackController(context, repository).also {
+                assertFalse(it.state.value.connected)
+                it.play(video.path, "Queued video", lesson.id, video = true)
+                assertTrue(it.state.value.video)
+                assertEquals(lesson.id, it.state.value.lessonId)
+                // Lesson disposal must be able to identify and pause this queued request.
+                it.pause()
+            }
+        }
+        try {
+            waitFor { pending.state.value.connected }
+            delay(500)
+            withContext(Dispatchers.Main) {
+                assertFalse(pending.state.value.playing)
+                assertEquals(0, pending.player()!!.mediaItemCount)
+            }
+            assertEquals(1200L, repository.state.value.local.positions[lesson.id])
+        } finally { withContext(Dispatchers.Main) { pending.stop(); pending.release() } }
+    }
+
     @Test fun quizControlsSaveAnswersAndARealLocalResult() {
         var continued = false
         compose.setContent {

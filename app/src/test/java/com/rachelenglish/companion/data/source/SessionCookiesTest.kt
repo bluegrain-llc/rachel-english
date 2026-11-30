@@ -10,6 +10,15 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionCookiesTest {
+    @Test fun anOldResponseDoesNotOverwriteANewBrowserLogin() {
+        var cookie = "account-a"
+        val cookies = SessionCookies({ cookie }, { cookie = it }, { cookie = "" })
+        val request = cookies.request()
+        cookie = "account-b"
+        cookies.store(request, listOf("account-a-rotated"))
+        assertEquals("account-b", cookies.request().header)
+    }
+
     @Test fun oldResponsesCannotRestoreCookiesDuringOrAfterSignOut() = runTest {
         var cookie = "old-session"
         val removing = CompletableDeferred<Unit>()

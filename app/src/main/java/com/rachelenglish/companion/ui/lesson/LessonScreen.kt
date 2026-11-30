@@ -57,6 +57,9 @@ fun LessonScreen(
     var recordingTarget by remember(lesson.id) { mutableStateOf<RecordingTarget?>(null) }
     val body = content ?: state.contents[lesson.id]
     val scroll = rememberScrollState(state.local.lessonScroll[lesson.id] ?: 0)
+    val savedScroll = remember(lesson.id) { scroll.value }
+    var scrollRestored by remember(lesson.id) { mutableStateOf(false) }
+    var htmlReady by remember(lesson.id, body?.html) { mutableStateOf(body?.html?.isBlank() == true) }
     fun load() {
         scope.launch {
             loading = true; error = null
@@ -71,7 +74,17 @@ fun LessonScreen(
             if (playback.state.value.video && playback.state.value.lessonId == lesson.id) playback.pause()
         }
     }
-    LaunchedEffect(scroll.value) {
+    LaunchedEffect(lesson.id, body != null, htmlReady) {
+        if (body != null && htmlReady && !scrollRestored) {
+            // Let the expanded WebView participate in layout before restoring the outer scroll.
+            withFrameNanos { }
+            withFrameNanos { }
+            scroll.scrollTo(savedScroll)
+            scrollRestored = true
+        }
+    }
+    LaunchedEffect(scrollRestored, scroll.value) {
+        if (!scrollRestored) return@LaunchedEffect
         kotlinx.coroutines.delay(500)
         runCatching { repository.updateLocal { it.copy(lessonScroll = it.lessonScroll + (lesson.id to scroll.value)) } }
     }
@@ -116,7 +129,7 @@ fun LessonScreen(
                 body.audioUrl?.let { url ->
                     AudioControls(url, lesson.title, lesson.id, repository, playback, online)
                 }
-                if (body.html.isNotBlank()) LessonHtml(body.html, repository, onContentLink)
+                if (body.html.isNotBlank()) LessonHtml(body.html, repository, onContentLink, onContentReady = { htmlReady = true })
                 if (body.soundboard.isNotEmpty()) {
                     Soundboard(body.soundboard, lesson, repository, playback, online) { recordingTarget = it }
                 }
