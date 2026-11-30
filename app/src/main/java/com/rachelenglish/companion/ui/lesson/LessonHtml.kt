@@ -2,6 +2,8 @@ package com.rachelenglish.companion.ui.lesson
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Rect
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -13,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,6 +84,7 @@ fun LessonHtml(
     val linkColor = cssColor(colors.primary)
     val backgroundColor = cssColor(colors.surface)
     var height by remember { mutableFloatStateOf(64f) }
+    var readingView by remember { mutableStateOf<WebView?>(null) }
     val currentOnUrl by rememberUpdatedState(onOpenUrl)
     val currentOnReady by rememberUpdatedState(onContentReady)
     val appState by repository.state.collectAsStateWithLifecycle()
@@ -119,12 +123,28 @@ fun LessonHtml(
         </style></head><body>$safeDocument</body></html>"""
     }
     AndroidView(
-        modifier = modifier.fillMaxWidth().height(height.dp),
+        modifier = modifier.fillMaxWidth().height(height.dp).onGloballyPositioned {
+            // Parent scrolling changes which part of the document needs to be recorded.
+            readingView?.invalidate()
+        },
         factory = { context ->
-            WebView(context).apply {
-                // AndroidView does not clip native drawing to its Compose layout bounds.
-                outlineProvider = android.view.ViewOutlineProvider.BOUNDS
-                clipToOutline = true
+            object : WebView(context) {
+                private val visibleBounds = Rect()
+                override fun onDraw(canvas: Canvas) {
+                    if (!getLocalVisibleRect(visibleBounds)) return
+                    // AndroidView records native drawing without the Compose viewport clip.
+                    // A full-height WebView can exceed GPU surface limits and crash HWUI's
+                    // GL functor. Record only its visible portion, without an outline layer.
+                    val save = canvas.save()
+                    try {
+                        canvas.clipRect(visibleBounds)
+                        super.onDraw(canvas)
+                    } finally {
+                        canvas.restoreToCount(save)
+                    }
+                }
+            }.apply {
+                readingView = this
                 setBackgroundColor(background)
                 settings.textZoom = 100
                 settings.javaScriptEnabled = false
@@ -184,6 +204,6 @@ fun LessonHtml(
                 view.loadDataWithBaseURL("https://www.rachelsenglishacademy.com/", document, "text/html", "UTF-8", null)
             }
         },
-        onRelease = { it.stopLoading(); it.destroy() },
+        onRelease = { readingView = null; it.stopLoading(); it.destroy() },
     )
 }
