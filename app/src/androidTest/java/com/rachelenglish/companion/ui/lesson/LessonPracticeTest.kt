@@ -10,13 +10,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.foundation.layout.Column
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click as clickWebView
+import androidx.test.espresso.web.sugar.Web.onWebView
+import androidx.test.espresso.web.webdriver.DriverAtoms.findElement
+import androidx.test.espresso.web.webdriver.DriverAtoms.webClick
+import androidx.test.espresso.web.webdriver.Locator
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import com.rachelenglish.companion.data.AcademyRepository
 import com.rachelenglish.companion.data.source.AcademySource
@@ -42,7 +46,7 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class LessonPracticeTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val lesson = Lesson(101, 201, 1, 10, "Synthetic quiz", LessonType.QUIZ, 0, "synthetic", "https://example.test/lesson")
     private val quiz = Quiz(listOf(QuizQuestion(1, "<p>Choose A.</p>", listOf(QuizChoice(11, "A", true), QuizChoice(12, "B", false)), explanationHtml = "<p>A is the synthetic correct answer.</p>")), gradingSupported = true)
@@ -67,14 +71,20 @@ class LessonPracticeTest {
     }
 
     @After fun cleanup() = runBlocking {
-        if (::playback.isInitialized) withContext(Dispatchers.Main) { playback.stop(); playback.release() }
-        delay(200)
-        if (::repository.isInitialized) {
-            repository.state.value.local.recordings.forEach { File(it.path).delete() }
-            repository.close()
+        // Dispose the UI before closing the player/database it observes.
+        try {
+            compose.waitForIdle()
+            compose.activityRule.scenario.close()
+        } finally {
+            if (::playback.isInitialized) withContext(Dispatchers.Main) { playback.stop(); playback.release() }
+            delay(200)
+            if (::repository.isInitialized) {
+                repository.state.value.local.recordings.forEach { File(it.path).delete() }
+                repository.close()
+            }
+            if (::databaseName.isInitialized) context.deleteDatabase(databaseName)
+            files.forEach(File::delete)
         }
-        if (::databaseName.isInitialized) context.deleteDatabase(databaseName)
-        files.forEach(File::delete)
     }
 
     @Test fun quizControlsSaveAnswersAndARealLocalResult() {
@@ -317,7 +327,12 @@ class LessonPracticeTest {
             readingView = view as WebView
         }
         compose.waitUntil(10000) { compose.runOnIdle { readingView?.let { it.progress == 100 && it.contentHeight > 0 } == true } }
-        onView(isAssignableFrom(WebView::class.java)).perform(clickWebView())
+        // Espresso-Web targets the actual DOM link instead of blank container space.
+        // JavaScript is enabled only in this synthetic test to run WebDriver atoms.
+        compose.runOnIdle { readingView!!.settings.javaScriptEnabled = true }
+        onWebView()
+            .withElement(findElement(Locator.LINK_TEXT, "Open another saved lesson"))
+            .perform(webClick())
         compose.waitUntil(5000) { contentNavigation != null }
         assertEquals(linkedUrl, contentNavigation)
         assertNull(websiteNavigation)
