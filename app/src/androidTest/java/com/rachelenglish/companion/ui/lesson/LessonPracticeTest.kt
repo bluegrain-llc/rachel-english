@@ -162,6 +162,22 @@ class LessonPracticeTest {
         compose.onNodeWithText("Confirm").assertExists()
     }
 
+    @Test fun longSoundboardCanPlayNearTheEndAndReachTheFinalAction() = runBlocking {
+        val file = File(context.cacheDir, "long-soundboard-${UUID.randomUUID()}.wav").also { files += it }
+        writeSilenceWav(file, 3)
+        val phrases = (1..1200).map { n -> PhraseClip("synthetic-$n", "Example $n", file.absolutePath) }
+        val board = LessonContent(lesson.id, html = "<p>Soundboard teaching notes.</p>", soundboard = phrases)
+        val textLesson = lesson.copy(type = LessonType.TEXT, title = "Long synthetic soundboard")
+        compose.setContent {
+            val state by repository.state.collectAsState()
+            AcademyLessonTheme { LessonScreen(state, textLesson, board, repository, playback, {}, {}) }
+        }
+        compose.onNodeWithContentDescription("Example 1190: Play normal recording").performScrollTo().performClick()
+        waitFor { playback.state.value.playing && playback.state.value.durationMillis > 0 }
+        compose.onNodeWithText("Open original lesson").performScrollTo().assertIsDisplayed()
+        assertTrue(repository.state.value.local.completedIds.isEmpty())
+    }
+
     @Test fun retainedReadingViewResizesWhenTheHtmlChanges() {
         var html by androidx.compose.runtime.mutableStateOf("<p>Short text.</p>")
         compose.setContent { Column { LessonHtml(html, repository, {}) } }
