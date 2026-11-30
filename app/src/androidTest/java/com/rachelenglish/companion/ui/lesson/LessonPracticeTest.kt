@@ -109,6 +109,50 @@ class LessonPracticeTest {
         assertEquals(saved, repository.state.value.local.lessonScroll[lesson.id])
     }
 
+    @Test fun resumeCurrentLessonCanFlingPastTheBottomAndResumeAgain() = runBlocking {
+        val readingLesson = lesson.copy(type = LessonType.TEXT, title = "Long resumed lesson")
+        val reading = LessonContent(lesson.id,
+            html = (1..300).joinToString("") { "<p>Reading paragraph $it with teaching notes.</p>" },
+            soundboard = (1..150).map { PhraseClip("phrase-$it", "Example $it", "https://example.test/$it.wav") })
+        repository.updateLocal { it.copy(lastLessonId = lesson.id, recentLessonIds = listOf(lesson.id), lessonScroll = mapOf(lesson.id to 2500)) }
+        var showLesson by androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            val state by repository.state.collectAsState()
+            AcademyLessonTheme {
+                if (showLesson) {
+                    LessonScreen(state, readingLesson, reading, repository, playback, {}, {}, onBack = { showLesson = false })
+                    androidx.compose.runtime.LaunchedEffect(Unit) {
+                        // Clear after the screen captures its initial position. Its rewrite
+                        // proves the deferred HTML sizing and restoration have finished.
+                        repository.updateLocal { it.copy(lessonScroll = it.lessonScroll - lesson.id) }
+                    }
+                }
+                else com.rachelenglish.companion.ui.library.LibraryScreen(state, "My Dashboard", {}, { showLesson = true })
+            }
+        }
+        fun offset() = compose.onNode(hasScrollAction()).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
+        suspend fun resumeAt(saved: Int) {
+            compose.onNodeWithText("Resume Course").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.waitUntil(15000) { repository.state.value.local.lessonScroll[lesson.id] == saved && offset().toInt() == saved }
+        }
+        resumeAt(2500)
+        compose.onNodeWithText("Open original lesson").performScrollTo().assertIsDisplayed()
+        repeat(3) {
+            compose.onNode(hasScrollAction()).performTouchInput { swipeUp(durationMillis = 100) }
+            compose.waitForIdle()
+        }
+        compose.onNodeWithText("Open original lesson").assertIsDisplayed()
+        compose.onNodeWithText("Complete & Continue").assertIsDisplayed().assertIsEnabled()
+        compose.waitUntil(5000) { repository.state.value.local.lessonScroll[lesson.id] == offset().toInt() }
+        val bottom = offset()
+        assertTrue(bottom > 2500)
+        compose.onNodeWithText("Course contents").performClick()
+        resumeAt(bottom.toInt())
+        compose.onNodeWithText("Open original lesson").assertIsDisplayed()
+        assertTrue(repository.state.value.local.completedIds.isEmpty())
+    }
+
     @Test fun leavingVideoBeforeControllerConnectsCancelsQueuedPlayback() = runBlocking {
         val video = File(context.cacheDir, "queued-${UUID.randomUUID()}.mp4").also { files += it }
         InstrumentationRegistry.getInstrumentation().context.assets.open("synthetic-video.mp4").use { input -> video.outputStream().use { input.copyTo(it) } }
