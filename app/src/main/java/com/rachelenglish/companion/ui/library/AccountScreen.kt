@@ -15,8 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.rachelenglish.companion.BuildConfig
 import com.rachelenglish.companion.domain.AppState
 import com.rachelenglish.companion.ui.components.*
 import java.text.DateFormat
@@ -104,6 +106,13 @@ fun AccountScreen(
                 Text("Academy support", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 Text("Questions about your courses or membership? Contact the Academy team.", style = MaterialTheme.typography.bodyMedium)
                 ExternalAction("Contact Academy support", onClick = { onWebsite("mailto:REA@RachelsEnglish.com") }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+        item("divider-four") { HorizontalDivider() }
+        item("about") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("About this app", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
+                Text("Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodyMedium)
             }
         }
         item("sign-out") { OutlinedButton(onClick = { showSignOut = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Sign out") } }
