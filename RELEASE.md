@@ -187,3 +187,25 @@ phrase soundboard, quiz feedback, offline preferences and course removal. Review
 then run `python3 scripts/site.py refresh-assets`. Keep the sample-data label
 and meaningful image descriptions on the page. Do not capture an enrolled user's
 profile or paid Academy materials for the public website.
+
+## Verify the signed release interface
+
+Build the instrumentation APK against the release variant with the same private
+signing environment used for the app:
+
+```sh
+./gradlew -PtestBuildType=release :app:assembleReleaseAndroidTest
+adb -s emulator-5584 install -r app/build/outputs/apk/release/app-release.apk
+adb -s emulator-5584 install -r app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+adb -s emulator-5584 shell am instrument -w \
+  -e class com.rachelenglish.companion.ShowcaseCaptureTest \
+  -e captureShowcase true \
+  com.rachelenglish.companion.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Choose the dedicated emulator serial explicitly. Capture phone and tablet, light
+and dark appearance, and enlarged system text. This test replaces MainActivity
+content with production screens and synthetic course data; the capture fixture
+and audio live only in the test APK. The release APK uses the same production
+components and contains no showcase mode or sample account. Verify the published
+APK again after download, including its pinned certificate and captured interface.

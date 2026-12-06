@@ -53,10 +53,10 @@ fun LibraryScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = if (dashboard) PaddingValues(bottom = 24.dp) else PaddingValues(horizontal = 24.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(if (dashboard) 0.dp else 20.dp),
     ) {
-        item("heading") {
+        if (!dashboard || current == null) item("heading") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ScreenHeading(if (dashboard) "My Dashboard" else collection)
                 if (dashboard) {
@@ -75,24 +75,25 @@ fun LibraryScreen(
             InformationPanel(error)
         } }
         if (dashboard && current != null && currentCourse != null) {
-            item("current-label") { Text("My Current Lesson", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() }) }
             item("current-course") {
-                CourseCard(state, currentCourse, onCourse, onLesson, featuredLesson = current)
+                FocusLessonPanel(state, currentCourse, current, onLesson, onCourse, dashboard = true)
             }
-            if (onNavigate != null) item("browse") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item("browse") {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle("Keep exploring")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Essentials", "Daily Plan", "All Courses").forEach { collection ->
-                            OutlinedButton(onClick = { onNavigate(collection) }) { Text(collection) }
-                        }
-                        TextButton(onClick = { onNavigate("offline") }) { Text("Offline courses") }
+                    state.library.courses.take(6).forEach { course ->
+                        CompactCourseRow(state, course, onCourse)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    if (onNavigate != null) {
+                        TextButton(onClick = { onNavigate("All Courses") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("All Courses") }
+                        TextButton(onClick = { onNavigate("offline") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Offline courses") }
                     }
                 }
             }
             val recent = state.local.recentLessonIds.mapNotNull(state::lesson).filter { it.id != current.id }.take(8)
             if (recent.isNotEmpty()) {
-                item("recent-label") { SectionTitle("My Latest Activity") }
+                item("recent-label") { Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { SectionTitle("My Latest Activity") } }
                 items(recent, key = { "recent-${it.id}" }) { lesson ->
                     OutlinedCard(onClick = { onLesson(lesson) }, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -183,5 +184,23 @@ private fun CourseCard(
                 TextButton(onClick = { onCourse(course) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Course contents") }
             }
         }
+    }
+}
+
+@Composable
+private fun CompactCourseRow(state: AppState, course: Course, onCourse: (Course) -> Unit) {
+    val cover = state.local.assets.values.firstOrNull { it.url == course.coverUrl }?.path?.let(::File)?.takeIf { it.isFile } ?: course.coverUrl
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { onCourse(course) }.padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.extraSmall) {
+            if (cover != null) AsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(48.dp, 54.dp))
+            else Box(Modifier.size(48.dp, 54.dp), contentAlignment = Alignment.Center) { Text(course.title.take(2), style = MaterialTheme.typography.titleSmall) }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(course.title, style = MaterialTheme.typography.titleSmall)
+            Text(course.collections.firstOrNull().orEmpty().let { if (it.isBlank()) "${course.lessons.size} lessons" else "$it · ${course.lessons.size} lessons" },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

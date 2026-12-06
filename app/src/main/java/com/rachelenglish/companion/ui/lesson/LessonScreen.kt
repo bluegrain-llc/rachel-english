@@ -56,6 +56,7 @@ fun LessonScreen(
     var loading by remember(lesson.id) { mutableStateOf(content == null) }
     var recordingTarget by remember(lesson.id) { mutableStateOf<RecordingTarget?>(null) }
     val body = content ?: state.contents[lesson.id]
+    val focusSoundboard = lesson.accessible && body?.soundboard?.isNotEmpty() == true
     val scroll = rememberScrollState(state.local.lessonScroll[lesson.id] ?: 0)
     val savedScroll = remember(lesson.id) { scroll.value }
     var scrollRestored by remember(lesson.id) { mutableStateOf(false) }
@@ -90,7 +91,7 @@ fun LessonScreen(
     }
 
     Column(modifier.widthIn(max = 760.dp).fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        Surface(tonalElevation = 1.dp) {
+        if (!focusSoundboard) Surface(tonalElevation = 1.dp) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 onBack?.let { back -> TextButton(onClick = back, contentPadding = PaddingValues(horizontal = 0.dp), modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, Modifier.size(18.dp))
@@ -101,10 +102,10 @@ fun LessonScreen(
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(16.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(if (focusSoundboard) 0.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (!online) Text("Offline · downloaded materials remain available", style = MaterialTheme.typography.labelMedium)
+            if (!online && !focusSoundboard) Text("Offline · downloaded materials remain available", style = MaterialTheme.typography.labelMedium)
             if (!lesson.accessible) {
                 Text("This lesson is not currently available in your Academy account.")
                 OutlinedButton(onClick = { onOpenUrl(lesson.sourceUrl) }, enabled = online) { Text("Open original lesson") }
@@ -117,6 +118,9 @@ fun LessonScreen(
                 }
                 onBack?.let { back -> OutlinedButton(onClick = back) { Text("Back") } }
             } else {
+                if (focusSoundboard) {
+                    FocusSoundboard(state, body.soundboard, lesson, repository, playback, online) { recordingTarget = it }
+                }
                 if (lesson.type == LessonType.VIDEO) {
                     if (body.downloadableVideo && !body.videoUrl.isNullOrBlank()) {
                         NativeVideo(body.videoUrl, lesson, repository, playback, online)
@@ -129,10 +133,8 @@ fun LessonScreen(
                 body.audioUrl?.let { url ->
                     AudioControls(url, lesson.title, lesson.id, repository, playback, online)
                 }
-                if (body.html.isNotBlank()) LessonHtml(body.html, repository, onContentLink, onContentReady = { htmlReady = true })
-                if (body.soundboard.isNotEmpty()) {
-                    Soundboard(body.soundboard, lesson, repository, playback, online) { recordingTarget = it }
-                }
+                if (body.html.isNotBlank()) Box(Modifier.padding(horizontal = if (focusSoundboard) 20.dp else 0.dp)) { LessonHtml(body.html, repository, onContentLink, onContentReady = { htmlReady = true }) }
+                if (focusSoundboard && onBack != null) TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 20.dp)) { Text("Course contents") }
                 body.quiz?.let { quiz ->
                     QuizPractice(state, lesson, body, quiz, repository, playback, online, onContentLink, onComplete)
                 }
@@ -230,49 +232,6 @@ internal fun AudioSeekControl(player: PlaybackState, title: String, onSeek: (Lon
         modifier = Modifier.semantics { contentDescription = "Seek $title" },
     )
     if (!player.seekable && !player.buffering) Text("Seeking is unavailable for this recording.", style = MaterialTheme.typography.bodySmall)
-}
-
-@Composable
-private fun Soundboard(
-    phrases: List<PhraseClip>, lesson: Lesson, repository: AcademyRepository,
-    playback: PlaybackController, online: Boolean, onRecord: (RecordingTarget) -> Unit,
-) {
-    val player by playback.state.collectAsState()
-    var selected by remember(lesson.id) { mutableStateOf<PhraseClip?>(null) }
-    var repeat by remember(lesson.id) { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Soundboard", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-        Text(selected?.label ?: "Select a phrase to practise.")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Repeat clip", modifier = Modifier.weight(1f))
-            Switch(checked = repeat, enabled = selected != null, onCheckedChange = { repeat = it; if (player.lessonId == lesson.id) playback.setRepeat(it) }, modifier = Modifier.semantics { contentDescription = "Repeat selected clip" })
-        }
-        if (selected == null) Text("Select a phrase first", style = MaterialTheme.typography.labelSmall)
-        OutlinedButton(onClick = {
-            onRecord(RecordingTarget(selected?.id, selected?.label ?: lesson.title, selected?.normalUrl))
-        }) { Text("Record yourself") }
-        phrases.forEach { phrase ->
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(phrase.label, style = MaterialTheme.typography.titleMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("normal" to phrase.normalUrl, "slow" to phrase.slowUrl).forEach { (variant, url) ->
-                            if (url != null) {
-                                val playing = player.url == url && (player.playing || player.buffering)
-                                val available = online || repository.localFile(url) != null
-                                OutlinedButton(onClick = {
-                                    selected = phrase
-                                    if (playing) playback.stop() else playback.play(url, "${phrase.label} · $variant", lesson.id, repeat)
-                                }, enabled = available, modifier = Modifier.semantics { contentDescription = "${phrase.label}: ${if (playing) "Stop" else "Play"} $variant recording" }) { Text(if (playing) "Stop $variant" else "Play $variant", modifier = Modifier.clearAndSetSemantics {}) }
-                                if (!available) Text("$variant: download required", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (player.lessonId == lesson.id && player.error != null) Text(player.error!!, color = MaterialTheme.colorScheme.error)
-    }
 }
 
 @Composable

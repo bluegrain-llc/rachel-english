@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,10 +13,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.activity.compose.setContent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rachelenglish.companion.data.AcademyRepository
+import com.rachelenglish.companion.data.download.DownloadPlanner
 import com.rachelenglish.companion.data.source.AcademySource
 import com.rachelenglish.companion.domain.*
 import com.rachelenglish.companion.media.PlaybackController
@@ -42,24 +45,24 @@ import org.junit.runner.RunWith
 /** Opt-in asset capture. Uses production screens and original sample data, never a live account. */
 @RunWith(AndroidJUnit4::class)
 class ShowcaseCaptureTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test fun capturePublicShowcase() = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("captureShowcase") == "true")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val chapter = Chapter(10, "Everyday practice", 0)
+        val chapter = Chapter(10, "Listen & notice", 0)
         val lessons = listOf(
-            Lesson(101, 201, 1, 10, "Find your rhythm", LessonType.TEXT, 0, "rhythm", "https://example.test/rhythm"),
-            Lesson(102, 202, 1, 10, "Listen, then say it", LessonType.AUDIO, 1, "say-it", "https://example.test/say-it"),
-            Lesson(103, 203, 1, 10, "Check your rhythm", LessonType.QUIZ, 2, "practice", "https://example.test/practice"),
+            Lesson(101, 201, 1, 10, "Find your rhythm", LessonType.AUDIO, 0, "rhythm", "https://example.test/rhythm"),
+            Lesson(102, 202, 1, 10, "Listen, then say it", LessonType.TEXT, 1, "say-it", "https://example.test/say-it"),
+            Lesson(103, 203, 1, 11, "Make it a conversation", LessonType.AUDIO, 2, "practice", "https://example.test/practice"),
         )
-        val course = Course(1, "everyday", "Everyday pronunciation", "Build a small daily habit. Listen closely, repeat a phrase, and make it your own.",
-            collections = listOf("Essentials"), chapters = listOf(chapter), lessons = lessons)
-        val next = Course(2, "conversation", "Conversation practice", "Keep your English moving.",
+        val course = Course(1, "everyday", "Everyday pronunciation", "Listen closely, find the rhythm and connect your words. Work through short phrases at normal and slow speeds, then practise in your own voice.",
+            collections = listOf("Essentials"), chapters = listOf(chapter, Chapter(11, "Put it together", 1)), lessons = lessons)
+        val next = Course(2, "conversation", "A little practice, every day", "Keep your English moving.", collections = listOf("Daily Plan"),
             chapters = listOf(Chapter(20, "Getting started", 0)),
             lessons = listOf(Lesson(104, 204, 2, 20, "Start a conversation", LessonType.TEXT, 0, "conversation", "https://example.test/conversation")))
-        val listening = Course(3, "listening", "Everyday listening", "Train your ear with short, everyday conversations.",
+        val listening = Course(3, "listening", "Listening in context", "Train your ear with short, everyday conversations.", collections = listOf("All Courses"),
             chapters = listOf(Chapter(30, "Listen closely", 0)),
             lessons = listOf(Lesson(105, 205, 3, 30, "Catch the key words", LessonType.AUDIO, 0, "listen", "https://example.test/listen")))
         val quizContent = LessonContent(103, quiz = Quiz(listOf(QuizQuestion(301,
@@ -71,13 +74,25 @@ class ShowcaseCaptureTest {
             PhraseClip("ready", "Ready when you are.", "https://example.test/ready.mp3", "https://example.test/ready-slow.mp3"),
             PhraseClip("tomorrow", "See you tomorrow!", "https://example.test/tomorrow.mp3", "https://example.test/tomorrow-slow.mp3"),
         ))
+        val sampleContents = mapOf(101L to LessonContent(101, audioUrl = "https://example.test/morning.mp3", audioDownloadable = true),
+            102L to content, 103L to LessonContent(103, audioUrl = "https://example.test/ready.mp3", audioDownloadable = true))
+        val sampleFiles = mutableListOf<File>()
+        val sampleAssets = sampleContents.values.flatMap { DownloadPlanner.assets(it, true) }.associate { spec ->
+            val phraseNumber = when { spec.url.contains("morning") -> 1; spec.url.contains("ready") -> 2; else -> 3 }
+            val asset = "focus-phrase-$phraseNumber${if (spec.url.contains("slow")) "-slow" else ""}.wav"
+            val file = File(context.cacheDir, "focus-${UUID.randomUUID()}.wav").also { sampleFiles += it }
+            InstrumentationRegistry.getInstrumentation().context.assets.open(asset).use { input -> file.outputStream().use { input.copyTo(it) } }
+            spec.id to LocalAsset(spec.id, spec.url, file.path, file.length())
+        }
         val state = AppState(library = Library("showcase-sample", "Alex", listOf(course, next, listening)),
-            contents = mapOf(102L to content, 103L to quizContent), signedIn = true, initialised = true,
+            contents = sampleContents, signedIn = true, initialised = true,
             local = LocalState(lastLessonId = 102, completedIds = setOf(101), recentLessonIds = listOf(101),
                 downloads = listOf(DownloadTask("showcase", 1, lessons.map { it.id }, includeVideo = true, status = DownloadStatus.READY)),
-                assets = mapOf("sample" to LocalAsset("sample", "https://example.test/sample", "/sample", 186 * 1024 * 1024)),
+                assets = sampleAssets,
                 excludedDownloadCourseIds = setOf(2),
                 quizAttempts = listOf(QuizAttempt("sample-answer", 103, answers = mapOf(301L to listOf(403L)), confirmed = setOf(301)))))
+        val quizLesson = lessons[2].copy(title = "Check your rhythm", type = LessonType.QUIZ)
+        val quizState = state.copy(contents = state.contents + (103L to quizContent))
         val videoFile = File(context.cacheDir, "showcase-video-${UUID.randomUUID()}.mp4")
         InstrumentationRegistry.getInstrumentation().context.assets.open("synthetic-video.mp4").use { input ->
             videoFile.outputStream().use { output -> input.copyTo(output) }
@@ -95,11 +110,12 @@ class ShowcaseCaptureTest {
         }, database)
         repository.initialise()
         repository.refresh()
+        repository.updateLocal { state.local }
         val playback = withContext(Dispatchers.Main) { PlaybackController(context, repository) }
         var screen by mutableStateOf("dashboard")
         var selectedAnswerColor = 0
         try {
-            compose.setContent {
+            compose.activityRule.scenario.onActivity { activity -> activity.setContent {
                 AcademyTheme {
                     selectedAnswerColor = MaterialTheme.colorScheme.primaryContainer.toArgb()
                     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -107,21 +123,21 @@ class ShowcaseCaptureTest {
                     Row(Modifier.fillMaxSize()) {
                     if (wide && screen !in listOf("signin", "import-error", "recording")) AcademyNavigationPane {
                         if (screen in videoScreens) AcademyLessonTheme { CurriculumMenu(videoState, videoLesson, {}, {}, {}) }
-                        else if (screen in listOf("practice", "quiz")) AcademyLessonTheme { CurriculumMenu(state, if (screen == "quiz") lessons[2] else lessons[1], {}, {}, {}) }
+                        else if (screen in listOf("practice", "quiz")) AcademyLessonTheme { CurriculumMenu(state, if (screen == "quiz") quizLesson else lessons[1], {}, {}, {}) }
                         else MainMenu(when (screen) { "courses" -> "All Courses"; "settings", "storage-dialog" -> "account"; "offline" -> "offline"; else -> "dashboard" }, {}, {})
                     }
                     Box(Modifier.weight(1f)) {
                     Scaffold(topBar = {
                         AcademyTopBar(when (screen) {
-                            "dashboard", "signin", "import-error" -> "Rachel’s English Academy"
+                            "dashboard", "signin", "import-error" -> "Rachel’s English"
                             "courses" -> "All Courses"
-                            "course" -> "Course contents"
+                            "course" -> "Course overview"
                             "practice", "quiz", "video", "video-active", "video-fullscreen" -> "Lesson & practice"
                             "settings", "storage-dialog" -> "Settings & Help"
                             "details" -> "Offline details"
                             else -> "Offline courses"
-                        }, navigationIcon = { if (!wide && screen !in listOf("signin", "import-error")) IconButton(onClick = {}) { Icon(Icons.Default.Menu, "Open menu") } },
-                            actions = { if (screen !in listOf("signin", "import-error")) IconButton(onClick = {}) { Icon(Icons.Default.Settings, "Settings and Help") } })
+                        }, navigationIcon = { if (!wide && screen !in listOf("signin", "import-error")) IconButton(onClick = {}) { if (screen in listOf("course", "practice", "quiz") || screen in videoScreens) Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back") else Icon(Icons.Default.Menu, "Open menu") } },
+                            actions = { if (screen !in listOf("signin", "import-error")) IconButton(onClick = {}) { if (screen in listOf("practice", "quiz") || screen in videoScreens) Icon(Icons.Default.Menu, "Open curriculum") else Icon(Icons.Default.Settings, "Settings and Help") } })
                     }) { padding ->
                         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = androidx.compose.ui.Alignment.TopCenter) { Box(Modifier.widthIn(max = 920.dp).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
                             key(screen) {
@@ -130,7 +146,7 @@ class ShowcaseCaptureTest {
                                     "courses" -> LibraryScreen(state, "All Courses", {}, {})
                                     "course" -> CourseScreen(state, course, {})
                                     "video", "video-active", "video-fullscreen" -> AcademyLessonTheme { LessonScreen(videoState, videoLesson, videoContent, repository, playback, {}, {}, onBack = {}) }
-                                    "quiz" -> AcademyLessonTheme { LessonScreen(state, lessons[2], quizContent, repository, playback, {}, {}, onBack = {}) }
+                                    "quiz" -> AcademyLessonTheme { LessonScreen(quizState, quizLesson, quizContent, repository, playback, {}, {}, onBack = {}) }
                                     "practice" -> AcademyLessonTheme { LessonScreen(state, lessons[1], content, repository, playback, {}, {}, onBack = {}) }
                                     "settings", "storage-dialog" -> AccountScreen(state, {}, {}, {}, {}, onDownloads = {})
                                     "signin" -> SignInScreen(false, null, {}, {}, {})
@@ -147,6 +163,7 @@ class ShowcaseCaptureTest {
                     }
                     }
                 }
+            }
             }
             val output = File(context.getExternalFilesDir(null), "showcase").apply { mkdirs() }
             val screens = listOf("dashboard", "courses", "course", "practice", "quiz", "settings", "offline") +
@@ -170,13 +187,9 @@ class ShowcaseCaptureTest {
                     }
                 }
                 if (name == "courses") compose.onNodeWithText("Search courses").assertIsDisplayed()
-                if (name == "course") {
-                    val section = hasContentDescription("Everyday practice, expanded")
-                    if (compose.onAllNodes(section).fetchSemanticsNodes().isEmpty()) compose.onNode(hasScrollToIndexAction()).performScrollToNode(section)
-                    compose.onNode(section).assertExists()
-                }
+                if (name == "course") compose.onNodeWithText("About").assertIsDisplayed()
                 if (name == "quiz") compose.onNodeWithText("Question 1 of 1").performScrollTo()
-                if (name == "practice") compose.onNode(hasText("Soundboard") and !hasClickAction()).performScrollTo().assertIsDisplayed()
+                if (name == "practice") compose.onNode(hasText("Soundboard", substring = true) and !hasClickAction()).performScrollTo().assertIsDisplayed()
                 if (name == "storage-dialog") compose.onNodeWithText("Download storage limit: 5.0 GiB").performScrollTo().performClick()
                 compose.mainClock.advanceTimeBy(1000)
                 compose.waitForIdle()
@@ -194,6 +207,7 @@ class ShowcaseCaptureTest {
             repository.close()
             context.deleteDatabase(database)
             videoFile.delete()
+            sampleFiles.forEach { it.delete() }
         }
     }
 }

@@ -132,7 +132,7 @@ class LessonPracticeTest {
         }
         fun offset() = compose.onNode(hasScrollAction()).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
         suspend fun resumeAt(saved: Int) {
-            compose.onNodeWithText("Resume Course").performScrollTo().performClick()
+            compose.onNodeWithText("Resume lesson").performScrollTo().performClick()
             compose.waitForIdle()
             compose.waitUntil(15000) { repository.state.value.local.lessonScroll[lesson.id] == saved && offset().toInt() == saved }
         }
@@ -263,6 +263,30 @@ class LessonPracticeTest {
         compose.onNodeWithText("Confirm").assertExists()
     }
 
+    @Test fun focusedSoundboardUsesProvidedSlowAudioAndStopsWhenChangingPhrase() = runBlocking {
+        val normal = File(context.cacheDir, "focus-normal-${UUID.randomUUID()}.wav").also { files += it }
+        val slow = File(context.cacheDir, "focus-slow-${UUID.randomUUID()}.wav").also { files += it }
+        writeSilenceWav(normal, 5)
+        writeSilenceWav(slow, 5)
+        val board = LessonContent(lesson.id, soundboard = listOf(
+            PhraseClip("first", "First sample phrase", normal.path, slow.path),
+            PhraseClip("second", "Second sample phrase", normal.path, slow.path),
+        ))
+        compose.setContent {
+            val state by repository.state.collectAsState()
+            AcademyLessonTheme { LessonScreen(state, lesson, board, repository, playback, {}, {}) }
+        }
+        compose.onNodeWithText("Play slowly").performScrollTo().performClick()
+        waitFor { playback.state.value.playing }
+        assertEquals(slow.path, playback.state.value.url)
+        compose.onNodeWithText("Next").performScrollTo().performClick()
+        compose.onNodeWithText("Second sample phrase").assertExists()
+        waitFor { !playback.state.value.playing }
+        compose.onNodeWithText("Record", substring = false).performScrollTo().performClick()
+        compose.onNodeWithText("Record yourself").assertExists()
+        Unit
+    }
+
     @Test fun longSoundboardCanPlayNearTheEndAndReachTheFinalAction() = runBlocking {
         val file = File(context.cacheDir, "long-soundboard-${UUID.randomUUID()}.wav").also { files += it }
         writeSilenceWav(file, 3)
@@ -273,6 +297,9 @@ class LessonPracticeTest {
             val state by repository.state.collectAsState()
             AcademyLessonTheme { LessonScreen(state, textLesson, board, repository, playback, {}, {}) }
         }
+        compose.onNodeWithText("Choose phrase").performScrollTo().performClick()
+        compose.onNodeWithText("Search phrases").performScrollTo().performTextInput("Example 1190")
+        compose.onNode(hasText("Example 1190") and !hasSetTextAction()).performScrollTo().performClick()
         compose.onNodeWithContentDescription("Example 1190: Play normal recording").performScrollTo().performClick()
         waitFor { playback.state.value.playing && playback.state.value.durationMillis > 0 }
         compose.onNodeWithText("Open original lesson").performScrollTo().assertIsDisplayed()

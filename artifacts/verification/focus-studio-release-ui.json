@@ -1,0 +1,63 @@
+{
+  "version": "0.5.0",
+  "versionCode": 12,
+  "selectedDirection": "B Focus Studio",
+  "platform": "Android 36 x86_64 dedicated emulator",
+  "variant": "signed release, non-debuggable",
+  "signingCertificateSha256": "474501886f793a41b628c48260e48a54a1509a4189a389ecf3b989d6fcc54e0c",
+  "captureFixture": "ShowcaseCaptureTest; production Compose screens in MainActivity with original synthetic test-only data and audio",
+  "requiredVariants": {
+    "phone-light": "1080x2400, 420dpi, font 1.0",
+    "phone-dark": "1080x2400, 420dpi, font 1.0",
+    "phone-large": "1080x2400, 420dpi, font 1.3",
+    "tablet-light": "1600x2560, 213dpi, font 1.0"
+  },
+  "captures": {
+    ".impeccable/review/focus-studio/phone-dark/showcase/showcase-course.png": "e8a843746daa205cb0f3b63f157ff635a86698c23e7e71e62bcabb305c7539cb",
+    ".impeccable/review/focus-studio/phone-dark/showcase/showcase-courses.png": "825eaa1765eb86f4cea3583b03a64257a159724de4b2563660dbad46f586b1fe",
+    ".impeccable/review/focus-studio/phone-dark/showcase/showcase-dashboard.png": "cffb7ceb4ff0b7bd886771620c7d93c816d5153dff8fdadfb6262129f68b3f09",
+    ".impeccable/review/focus-studio/phone-dark/showcase/showcase-offline.png": "1a4f52a934126f16b70572b4789181013df0ffc6f1a8475ff6201c379b22f83c",
+    ".impeccable/review/focus-studio/phone-dark/showcase/showcase-practice.png": "35f4e81abd6fb216bcfe7e57dd7e029075817dbf3022a13ef5b89549cc0a1afe",
+    ".impeccable/review/focus-studio/phone-dark/showcase/showcase-quiz.png": "177cfcea86a05441469f793ff3362c3e3357326d675dd471d93f8cd84f153605",
+    ".impeccable/review/focus-studio/phone-dark/showcase/showcase-settings.png": "9818b2c8b944e221a625735bb582645ad0f59b6a98b5463144152c8901202b75",
+    ".impeccable/review/focus-studio/phone-large/showcase/showcase-course.png": "5cf8f9ba8c893aca6926cc70c568c7192224830f3e8ea557ae9a7bbe8b5d222b",
+    ".impeccable/review/focus-studio/phone-large/showcase/showcase-courses.png": "5a68747533f5af76dac5334d7d0ce2544c4ccf6a6d73169d83eabe88e5e5327e",
+    ".impeccable/review/focus-studio/phone-large/showcase/showcase-dashboard.png": "d6490055ede32fa926e76580319ed7d5b6444773bf9ee45d9dcb74de8062ebe8",
+    ".impeccable/review/focus-studio/phone-large/showcase/showcase-offline.png": "53984282b99659ca1b3ffd9026daa5b03cb37f7ada66dff72e4c78a31d459cca",
+    ".impeccable/review/focus-studio/phone-large/showcase/showcase-practice.png": "a4e1df641f0bd3eca808926dabce5a46b64c26352ff0f2afeacf0881a42df9fd",
+    ".impeccable/review/focus-studio/phone-large/showcase/showcase-quiz.png": "d755a21a572cd39ec7aebe3f5c4880093acdf7a0a5a50fa9d8266f499f705ba8",
+    ".impeccable/review/focus-studio/phone-large/showcase/showcase-settings.png": "80dc51079dfb051524020be519eb1b2ea670294edfec379462efc0a57aaef10b",
+    ".impeccable/review/focus-studio/phone-light/showcase/showcase-course.png": "4d0d7f178a841d67a98e57085e93de964fdf6e9d0d923d8ce252402480f4f109",
+    ".impeccable/review/focus-studio/phone-light/showcase/showcase-courses.png": "2f51003b4a38690e9ac9a5170322fb7516ecbfc3724a81073f41aa0f233e725e",
+    ".impeccable/review/focus-studio/phone-light/showcase/showcase-dashboard.png": "82e0b2297296877d708fe0440fd46c3765a2a3538612259cb9a393ee5cde13e5",
+    ".impeccable/review/focus-studio/phone-light/showcase/showcase-offline.png": "23214fbae3bb28ed7bbc8aa249738d947c1dcc709383622e002d6591b25a8ef2",
+    ".impeccable/review/focus-studio/phone-light/showcase/showcase-practice.png": "da0602c5de9319d972c2c0c2be4e54d5cac3dbec13be250aecc1a970e473c263",
+    ".impeccable/review/focus-studio/phone-light/showcase/showcase-quiz.png": "55b2099abd413ae96ba0fc5af28d3423c3c51596b5eb7b9a1f60162ef3c3c42b",
+    ".impeccable/review/focus-studio/phone-light/showcase/showcase-settings.png": "948a0a8013f5d3d23a95cb10d5c52e3cf1d3a72b7fb86e5a49808defcb808dc8",
+    ".impeccable/review/focus-studio/tablet-light/showcase/showcase-course.png": "2ac3cfe84b25b91da192025f37f73920ff16aa813a3555e44638c3f2da6f6be4",
+    ".impeccable/review/focus-studio/tablet-light/showcase/showcase-courses.png": "b824db37806a8574199c34900d3d711020a52a985117ce4900ded4e96935a10b",
+    ".impeccable/review/focus-studio/tablet-light/showcase/showcase-dashboard.png": "232812f15a1d33b454d7810cd61a83beb61764de21c74ce5dd86d19a518c0333",
+    ".impeccable/review/focus-studio/tablet-light/showcase/showcase-offline.png": "015fc61ec26eb3314fb99170efe394c3ca5da859eabcfbe9c3378fcd135189d3",
+    ".impeccable/review/focus-studio/tablet-light/showcase/showcase-practice.png": "5f1410c34ba429133e4a215871017f37f9c0e2194acc88397788f355908afadc",
+    ".impeccable/review/focus-studio/tablet-light/showcase/showcase-quiz.png": "aac1b3b3c30c198db8a792edecc1d684a5eec5325893d5a2d8ebf3f3833543a9",
+    ".impeccable/review/focus-studio/tablet-light/showcase/showcase-settings.png": "87109cc843517bf72100ab4f9feb853ee0a5dd320839027bdc4f08f3f85eecae"
+  },
+  "checks": {
+    "unitTests": 93,
+    "deviceTests": 82,
+    "releaseToolTests": 31,
+    "websiteViewportTests": 4,
+    "debugLint": "pass",
+    "releaseLint": "pass",
+    "independentFinishReview": {
+      "disposition": "ship",
+      "materialFixes": [],
+      "scope": "12 primary captures plus supporting captures; Focus Studio native composition, platform adaptation, persistence and craft"
+    },
+    "documentationComparison": "Existing DESIGN.md and .impeccable/design.json preserved; inherited palette, type and component tokens checked; no outstanding mismatch."
+  },
+  "limitations": [
+    "Emulator visual evidence does not verify physical-device motion and gestures.",
+    "Live Academy account tests remain opt-in; no real account was used."
+  ]
+}

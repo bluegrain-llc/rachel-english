@@ -34,7 +34,7 @@ class LibraryUiTest {
     @Test fun libraryHasNoManualRefreshAction() {
         compose.setContent { AcademyTheme { LibraryScreen(state, "My Dashboard", {}, {}) } }
         compose.onNodeWithText("Refresh library").assertDoesNotExist()
-        compose.onNodeWithText(course.title).assertIsDisplayed()
+        compose.onAllNodesWithText(course.title).onFirst().assertIsDisplayed()
     }
 
     @Test fun emptyLibraryExplainsAutomaticUpdates() {
@@ -47,7 +47,7 @@ class LibraryUiTest {
         compose.setContent { AcademyTheme { CourseScreen(state, course, {}) } }
         compose.onNodeWithText("Download materials").assertDoesNotExist()
         compose.onNodeWithText("Download section").assertDoesNotExist()
-        compose.onNodeWithText(first.title).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText(first.title) and hasClickAction()).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun settingsExposesAutomaticSavingAndVideoPreferences() {
@@ -105,15 +105,26 @@ class LibraryUiTest {
         compose.onNodeWithText("Vowel course").assertExists()
     }
 
+    @Test fun focusCourseAboutTabReturnsToSearchableCurriculum() {
+        compose.setContent { AcademyTheme { CourseScreen(state, course, {}) } }
+        compose.onNodeWithText("About").performScrollTo().performClick()
+        compose.onNodeWithText("About this course").assertExists()
+        compose.onNodeWithText("0 of 2 lessons available offline").assertExists()
+        compose.onNodeWithText("Contents").performClick()
+        compose.onNodeWithText("Search by lesson title").performScrollTo().performTextInput("Reflect")
+        compose.onNode(hasText(first.title) and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText(second.title).assertExists()
+    }
+
     @Test fun curriculumOpensLessonAndSectionReallyCollapses() {
         var selectedLesson: Long? = null
         compose.setContent { AcademyTheme { CourseScreen(state, course, { selectedLesson = it.id }) } }
-        compose.onNodeWithText(first.title).performScrollTo().performClick()
+        compose.onNode(hasText(first.title) and hasClickAction()).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(first.id, selectedLesson) }
         compose.onNodeWithContentDescription("Part 1, expanded").performScrollTo().performClick()
-        compose.onNodeWithText(first.title).assertDoesNotExist()
+        compose.onNode(hasText(first.title) and hasClickAction()).assertDoesNotExist()
         compose.onNodeWithContentDescription("Part 1, collapsed").performClick()
-        compose.onNodeWithText(first.title).assertExists()
+        compose.onNode(hasText(first.title) and hasClickAction()).assertExists()
     }
 
     @Test fun selectedDownloadDispatchesOnlyChosenLessons() {
@@ -206,9 +217,9 @@ class LibraryUiTest {
     @Test fun curriculumSearchStillAllowsSectionCollapseAndClearRestoresRows() {
         compose.setContent { AcademyTheme { CourseScreen(state, course, {}) } }
         compose.onNodeWithText("Search by lesson title").performTextInput("Listen")
-        compose.onNodeWithText(first.title).assertExists()
+        compose.onNode(hasText(first.title) and hasClickAction()).assertExists()
         compose.onNodeWithContentDescription("Part 1, expanded").performScrollTo().performClick()
-        compose.onNodeWithText(first.title).assertDoesNotExist()
+        compose.onNode(hasText(first.title) and hasClickAction()).assertDoesNotExist()
         compose.onNodeWithContentDescription("Clear lesson search").performScrollTo().performClick()
         compose.onNodeWithText(second.title).performScrollTo().assertIsDisplayed()
     }
@@ -216,8 +227,8 @@ class LibraryUiTest {
     @Test fun courseWithoutSectionMetadataHasAccurateFallbackCount() {
         val withoutSections = course.copy(chapters = emptyList())
         compose.setContent { AcademyTheme { CourseScreen(state.copy(library = state.library.copy(courses = listOf(withoutSections))), withoutSections, {}) } }
-        compose.onNodeWithText("0 / 2").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(first.title).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("0 of 2 complete").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText(first.title) and hasClickAction()).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun videoOfflineIntentCanBeSelectedBeforeOpeningTheVideo() {

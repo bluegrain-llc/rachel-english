@@ -31,3 +31,7 @@ FIRST VIEWPORT: Contextual app bar, dashboard welcome and title, then one green 
 FORM: Practice studio, grounded candidate 7; seed:1ddb21c7d2df90ac. Signature interaction: the highlighted current lesson leads directly into a focused player; a selected curriculum row and clear course-return action maintain place. Native ripple and progress motion respect system animation settings.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+
+## Focus Studio selection (0.5.0)
+
+User selected B Focus Studio from the dashboard, course and lesson browser proposals (seed:a98c453704b37ba2, candidate 1). This supersedes the prior rounded current-lesson composition while retaining its visual system. Continuous forest dashboard and next-lesson regions, quiet compact course rows, Contents/About curriculum, and a focused phrase player with Listen/Repeat/Record are the approved composition. Native release captures must match the middle B proposal; Android controls, real course content and offline coverage remain authoritative.

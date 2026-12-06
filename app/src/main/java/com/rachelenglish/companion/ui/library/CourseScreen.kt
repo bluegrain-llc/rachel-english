@@ -1,6 +1,7 @@
 package com.rachelenglish.companion.ui.library
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -29,6 +30,7 @@ import com.rachelenglish.companion.ui.components.*
 import com.rachelenglish.companion.ui.theme.CurriculumBackground
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CourseScreen(
     state: AppState,
@@ -36,6 +38,7 @@ fun CourseScreen(
     onLesson: (Lesson) -> Unit,
     onExpandedChange: ((Set<Long>) -> Unit)? = null,
 ) {
+    var tab by rememberSaveable(course.id) { mutableIntStateOf(0) }
     var query by rememberSaveable(course.id) { mutableStateOf("") }
     val current = courseCurrentLesson(state, course)
     var expanded by rememberSaveable(course.id) {
@@ -66,56 +69,73 @@ fun CourseScreen(
         }
     }
     LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        state = listState, modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item("summary") {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                ScreenHeading(course.title)
-                if (course.description.isNotBlank()) Text(course.description, style = MaterialTheme.typography.bodyMedium)
-                CourseProgress(state, course)
-                current?.let { lesson ->
-                    Button(onClick = { onLesson(lesson) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(courseActionLabel(state, course)) }
-                }
-                Text("Study progress is stored on this device. Academy sync unavailable.", style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(course.title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+                if (course.description.isNotBlank()) Text(course.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${ordered.size} lessons · ${chapters.size} sections", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
         }
-        item("search") {
-            StudySearchField(query, ::updateQuery, "Search by lesson title", "Clear lesson search")
+        item("current-lesson") {
+            if (current != null) FocusLessonPanel(state, course, current, onLesson)
+            else Box(Modifier.padding(20.dp)) { FocusCourseProgress(state, course) }
         }
-        val matching = ordered.filter { query.isBlank() || it.title.contains(query.trim(), true) }
-        if (matching.isEmpty()) item("empty") { InformationPanel(if (ordered.isEmpty()) "This course has no indexed lessons yet." else "No lesson titles match “$query”.") }
-        chapters.forEach { chapter ->
-            val allSectionLessons = ordered.filter { it.chapterId == chapter.id || (course.chapters.isEmpty() && chapter.id == 0L) }
-            val lessons = matching.filter { it.chapterId == chapter.id || (course.chapters.isEmpty() && chapter.id == 0L) }
-            if (lessons.isNotEmpty()) {
-                val isExpanded = chapter.id in expanded
-                item("chapter-${chapter.id}") {
-                    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.small) {
-                        Column {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) {
-                                    expanded = if (chapter.id in expanded) expanded - chapter.id else expanded + chapter.id
-                                    if (query.isBlank()) onExpandedChange?.invoke(expanded.toSet())
-                                }.padding(horizontal = 14.dp, vertical = 12.dp).semantics { contentDescription = "${chapter.title}, ${if (isExpanded) "expanded" else "collapsed"}" },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(chapter.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).clearAndSetSemantics {})
-                                Text("${allSectionLessons.count { state.isCompleted(it.id) }} / ${allSectionLessons.size}", style = MaterialTheme.typography.bodySmall)
-                                Spacer(Modifier.width(8.dp))
-                                Icon(if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+        stickyHeader("course-tabs") {
+            PrimaryTabRow(selectedTabIndex = tab) {
+                listOf("Contents", "About").forEachIndexed { index, label ->
+                    Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label) })
+                }
+            }
+        }
+        if (tab == 1) {
+            item("about") {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SectionTitle("About this course")
+                    if (course.description.isNotBlank()) Text(course.description, style = MaterialTheme.typography.bodyLarge)
+                    Text(ordered.groupingBy { lessonTypeLabel(it, state.contents[it.id]) }.eachCount().entries.joinToString(" · ") { (type, count) -> "$count $type" }, style = MaterialTheme.typography.bodyMedium)
+                    Text(courseOfflineSummary(state, course), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        } else {
+            item("search") {
+                Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    StudySearchField(query, ::updateQuery, "Search by lesson title", "Clear lesson search")
+                }
+            }
+            val matching = ordered.filter { query.isBlank() || it.title.contains(query.trim(), true) }
+            if (matching.isEmpty()) item("empty") { Box(Modifier.padding(20.dp)) { InformationPanel(if (ordered.isEmpty()) "This course has no indexed lessons yet." else "No lesson titles match “$query”.") } }
+            chapters.forEach { chapter ->
+                val allSectionLessons = ordered.filter { it.chapterId == chapter.id || (course.chapters.isEmpty() && chapter.id == 0L) }
+                val lessons = matching.filter { it.chapterId == chapter.id || (course.chapters.isEmpty() && chapter.id == 0L) }
+                if (lessons.isNotEmpty()) {
+                    val isExpanded = chapter.id in expanded
+                    item("chapter-${chapter.id}") {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button) {
+                            expanded = if (chapter.id in expanded) expanded - chapter.id else expanded + chapter.id
+                            if (query.isBlank()) onExpandedChange?.invoke(expanded.toSet())
+                        }.padding(horizontal = 20.dp, vertical = 12.dp).semantics { contentDescription = "${chapter.title}, ${if (isExpanded) "expanded" else "collapsed"}" },
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(chapter.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                Text("${allSectionLessons.count { state.isCompleted(it.id) }} of ${allSectionLessons.size} complete", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            Icon(if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
                         }
                     }
-                }
-                if (isExpanded) items(lessons, key = { "lesson-${it.id}" }) { lesson ->
-                    LessonRow(state, lesson, selected = current?.id == lesson.id, onClick = { onLesson(lesson) })
+                    if (isExpanded) items(lessons, key = { "lesson-${it.id}" }) { lesson ->
+                        Box(Modifier.padding(horizontal = 20.dp, vertical = 3.dp)) { LessonRow(state, lesson, selected = current?.id == lesson.id, onClick = { onLesson(lesson) }) }
+                    }
                 }
             }
         }
+        item("progress-note") {
+            Text("Study progress stays on this device. Academy sync unavailable.", modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
+
 }
 
 @Composable

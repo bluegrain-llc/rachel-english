@@ -213,18 +213,21 @@ private fun AcademyApp(graph: AcademyApplication) {
                 topBar = {
                     AcademyTopBar(title = when {
                         currentLesson != null -> "Lesson & practice"
-                        route == "dashboard" -> "Rachel’s English Academy"
+                        route == "dashboard" -> "Rachel’s English"
                         route == "account" -> "Settings & Help"
                         route == "offline" -> "Offline courses"
                         route.startsWith("downloads:") -> "Offline details"
-                        route.startsWith("course:") -> "Course contents"
+                        route.startsWith("course:") -> "Course overview"
                         else -> route
                     }, navigationIcon = {
-                        if (state.signedIn && history.size > 1 && !currentLessonRoute(route)) {
+                        if (currentLesson != null) {
+                            IconButton(onClick = { navigate("course:${currentLesson.courseId}") }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Course contents") }
+                        } else if (state.signedIn && history.size > 1 && !currentLessonRoute(route)) {
                             IconButton(onClick = { history.removeAt(history.lastIndex) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                         } else if (!wide && state.signedIn) IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, if (currentLesson != null) "Open curriculum" else "Open menu") }
                     }, actions = {
-                        if (state.signedIn) IconButton(onClick = { navigate("account") }) { Icon(Icons.Default.Settings, "Settings and Help") }
+                        if (currentLesson != null && !wide) IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Open curriculum") }
+                        else if (state.signedIn) IconButton(onClick = { navigate("account") }) { Icon(Icons.Default.Settings, "Settings and Help") }
                     })
                 }, snackbarHost = { SnackbarHost(snackbar) },
             ) { padding ->

@@ -5,74 +5,84 @@
   "platform": "Android 36 x86_64 emulator",
   "appearance": "light",
   "fontScale": 1.0,
-  "appVersionName": "0.4.1-debug",
-  "appVersionCode": 7,
+  "appVersionName": "0.5.0",
+  "appVersionCode": 12,
   "sourceSha256": {
     "app/src/main/java/com/rachelenglish/companion/ui/StudyNavigation.kt": "2bf7ad2b951086e14e81925fc490f84fa701bf562efa4933cd75ec69fa59f0c7",
-    "app/src/main/java/com/rachelenglish/companion/ui/components/AcademyComponents.kt": "147e365d1791cf312120802e14da1eb540dba70574725137f95a7b5300120a95",
-    "app/src/main/java/com/rachelenglish/companion/ui/lesson/LessonHtml.kt": "44a8ec4d83f80da561dec10440c5b593703132d3d3f3de43a49c35c6a1a45999",
-    "app/src/main/java/com/rachelenglish/companion/ui/lesson/LessonScreen.kt": "4aa0d9510f87f72752f7a688d8103626f939c130ca6f71c099ce6eef3da09149",
+    "app/src/main/java/com/rachelenglish/companion/ui/components/AcademyComponents.kt": "0b76aad52c1b594ae63d1cbcd4fd21d893e19cb8ac9810ee50314beeb170436d",
+    "app/src/main/java/com/rachelenglish/companion/ui/lesson/LessonHtml.kt": "b76c6bc841a145194136e88b195385e9cace9562a01e7190635d4c7ddd8527c6",
+    "app/src/main/java/com/rachelenglish/companion/ui/lesson/LessonScreen.kt": "7b0b142ca7c05f4ec3ad2b2c3788971a9df9cfd497d24b1441a4a1d626fc4d68",
     "app/src/main/java/com/rachelenglish/companion/ui/lesson/QuizLogic.kt": "da2db788e5361c53b5e53f7061991f97114856db74007737b6f7301d98fb5fe5",
     "app/src/main/java/com/rachelenglish/companion/ui/lesson/RecordingSheet.kt": "80a28edcdab8f21f012be0a9800c8eab417073a82b9f1cca5ac83c8b131e2f2f",
-    "app/src/main/java/com/rachelenglish/companion/ui/library/AccountScreen.kt": "1c314b50ab2130c0781f65c5296dc0d853d34b3be318794e189068bd3e39db53",
-    "app/src/main/java/com/rachelenglish/companion/ui/library/CourseScreen.kt": "9837aaba64fcecebe1c92233c27d7e57ba87793689c2ee29650f02ff67dc6d5c",
+    "app/src/main/java/com/rachelenglish/companion/ui/library/AccountScreen.kt": "0d9b949158cabe93b1ac95d77b8f997e66f8ebc8efa09b824d360cdafa688188",
+    "app/src/main/java/com/rachelenglish/companion/ui/library/CourseScreen.kt": "26e0d67e49eb9ce921115af0277d6d3387aee6a81abc9a8c12ea38ed73a2bbcd",
     "app/src/main/java/com/rachelenglish/companion/ui/library/DownloadsScreen.kt": "bfd46269c0d15cd96cd66fd0d31435f2e31037de22d534791982fb26d4a066ea",
-    "app/src/main/java/com/rachelenglish/companion/ui/library/LibraryScreen.kt": "a20ee6219cbbaf3e5c86673f914a79adcf4f36a42fad700227871e9128d15f8e",
+    "app/src/main/java/com/rachelenglish/companion/ui/library/LibraryScreen.kt": "d41a99eac8d1d47c773ce8ad36f4c0061b2d53aed98eda87d10a3ae75aa4a3d1",
     "app/src/main/java/com/rachelenglish/companion/ui/library/OfflineCoursesScreen.kt": "9332917aadef055f3198edf7da921c8d96943350706dfd53d5a360604e013785",
     "app/src/main/java/com/rachelenglish/companion/ui/theme/AcademyTheme.kt": "16f6e6433e80e7e67d256c093eb047ddf873c166b9ae1028d61fa492032bcb0b",
-    "app/src/main/java/com/rachelenglish/companion/MainActivity.kt": "0f5f3bf29c1ca57329ad5730093a16cf0508d93de14853c24435a4bbf355a157",
-    "app/src/androidTest/java/com/rachelenglish/companion/ShowcaseCaptureTest.kt": "c4f375279c919e2febd2df533c366a16172f105ce4ae6dbdec182821ba0fe163"
+    "app/src/main/java/com/rachelenglish/companion/MainActivity.kt": "9961c59573031a1e6d9b511b0f4bfd59d9d0af31adc1078a9d3e59bb5a753854",
+    "app/src/androidTest/java/com/rachelenglish/companion/ShowcaseCaptureTest.kt": "1efae50e51dd790e56f607ce8e4e424a94ac6d53e713ddc0ca0c008b98ac9882",
+    "app/src/main/java/com/rachelenglish/companion/ui/components/FocusStudioComponents.kt": "0dc7fe9856cff9ab4572f0a952413d4a90170b0fc74768e8cfdc1b85d8d6f60b",
+    "app/src/main/java/com/rachelenglish/companion/ui/lesson/FocusSoundboard.kt": "d145fe1fece764da7f1fe5c1c34edbb1f451ce412c087092f92589da991bfceb"
   },
   "screenshots": {
     "site/showcase-dashboard.png": {
-      "sha256": "bf186bb74a81f4728994fac0b49af0bb13bfed98a037974563cb44eee2513e23",
+      "sha256": "82e0b2297296877d708fe0440fd46c3765a2a3538612259cb9a393ee5cde13e5",
       "size": [
         1080,
         2400
       ]
     },
     "site/showcase-courses.png": {
-      "sha256": "e4adcb0ec706775746ede556447faecd8f5c41a6e20b7dcc544c15a18798969b",
+      "sha256": "2f51003b4a38690e9ac9a5170322fb7516ecbfc3724a81073f41aa0f233e725e",
       "size": [
         1080,
         2400
       ]
     },
     "site/showcase-course.png": {
-      "sha256": "c6a01480b39cbf67b631053a116cb52f9035f27d1623aaaf3314d03704d815fc",
+      "sha256": "4d0d7f178a841d67a98e57085e93de964fdf6e9d0d923d8ce252402480f4f109",
       "size": [
         1080,
         2400
       ]
     },
     "site/showcase-practice.png": {
-      "sha256": "2f648a634f01787d917335ccea30320cac558dbc29d578e03a260c13c62e4342",
+      "sha256": "da0602c5de9319d972c2c0c2be4e54d5cac3dbec13be250aecc1a970e473c263",
       "size": [
         1080,
         2400
       ]
     },
     "site/showcase-quiz.png": {
-      "sha256": "259bf6de234a226e5d1ddeda532d2fc1bead588206b8ba82747b5ad73b1741d3",
+      "sha256": "55b2099abd413ae96ba0fc5af28d3423c3c51596b5eb7b9a1f60162ef3c3c42b",
       "size": [
         1080,
         2400
       ]
     },
     "site/showcase-settings.png": {
-      "sha256": "7c399092d0d081c28433f580f2ae61fd94eab6c7c91adeae8a1be402e99d123f",
+      "sha256": "948a0a8013f5d3d23a95cb10d5c52e3cf1d3a72b7fb86e5a49808defcb808dc8",
       "size": [
         1080,
         2400
       ]
     },
     "site/showcase-offline.png": {
-      "sha256": "daec0a3b3423ecc08f53ee1df93a4e05ef925b57d531b42a9766b8b4703b2baa",
+      "sha256": "23214fbae3bb28ed7bbc8aa249738d947c1dcc709383622e002d6591b25a8ef2",
       "size": [
         1080,
         2400
       ]
     }
   },
-  "sourceCommit": "7a97383911f37c87a649b740e12f9db62dc9984f"
+  "variant": "signed release",
+  "sourceIdentity": "SHA-256 of the production and capture sources below; release.json binds final published artifacts to the release commit.",
+  "additionalReviewVariants": [
+    "phone-dark",
+    "phone-large (font scale 1.3)",
+    "tablet-light (1600x2560, 213dpi)"
+  ],
+  "selectedDesign": "Focus Studio (B): dashboard, course overview, lesson practice",
+  "signingCertificateSha256": "474501886f793a41b628c48260e48a54a1509a4189a389ecf3b989d6fcc54e0c"
 }

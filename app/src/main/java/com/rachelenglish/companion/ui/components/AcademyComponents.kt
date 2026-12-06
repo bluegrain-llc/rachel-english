@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import com.rachelenglish.companion.ui.theme.AcademyGreen
+import com.rachelenglish.companion.ui.theme.AcademyLessonFont
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.rachelenglish.companion.domain.*
@@ -96,7 +97,7 @@ fun StudySearchField(value: String, onValueChange: (String) -> Unit, label: Stri
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AcademyTopBar(title: String, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}) {
-    TopAppBar(title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
+    TopAppBar(title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = if (title == "Lesson & practice") MaterialTheme.typography.titleMedium.copy(fontFamily = AcademyLessonFont) else MaterialTheme.typography.titleMedium) },
         navigationIcon = navigationIcon, actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = AcademyGreen,
             titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White))
