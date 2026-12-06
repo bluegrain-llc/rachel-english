@@ -221,7 +221,8 @@ class LibraryUiTest {
         compose.onNodeWithContentDescription("Part 1, expanded").performScrollTo().performClick()
         compose.onNode(hasText(first.title) and hasClickAction()).assertDoesNotExist()
         compose.onNodeWithContentDescription("Clear lesson search").performScrollTo().performClick()
-        compose.onNodeWithText(second.title).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(second.title))
+        compose.onNodeWithText(second.title).assertIsDisplayed()
     }
 
     @Test fun courseWithoutSectionMetadataHasAccurateFallbackCount() {
